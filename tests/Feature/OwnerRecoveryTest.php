@@ -389,14 +389,10 @@ class OwnerRecoveryTest extends TestCase
         $this->assertSame($before, $this->workspace->fresh()->owner_secret_hash);
     }
 
-    public function test_a_session_unlocked_before_fingerprints_stays_owner_until_a_reset(): void
+    public function test_a_bare_boolean_in_the_owner_session_key_is_rejected(): void
     {
-        // Sessions from before this change hold a bare true.
         $this->withSession([$this->workspace->ownerSessionKey() => true])
             ->get('/'.$this->workspace->slug)
-            ->assertInertia(fn ($page) => $page->where('isOwner', true));
-
-        // It was upgraded to the fingerprint, so a reset now revokes it.
-        $this->assertSame($this->workspace->ownerSessionValue(), session($this->workspace->ownerSessionKey()));
+            ->assertInertia(fn ($page) => $page->where('isOwner', false));
     }
 }

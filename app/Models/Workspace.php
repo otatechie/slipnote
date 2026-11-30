@@ -344,12 +344,6 @@ class Workspace extends Model
     {
         $held = session($this->ownerSessionKey());
 
-        if ($held === true) {
-            session([$this->ownerSessionKey() => $this->ownerSessionValue()]);
-
-            return true;
-        }
-
         return is_string($held) && hash_equals($this->ownerSessionValue(), $held);
     }
 

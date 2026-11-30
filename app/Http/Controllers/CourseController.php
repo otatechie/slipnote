@@ -194,33 +194,39 @@ class CourseController extends Controller
         $materials->each->setRelation('course', $course);
 
         $zipPath = tempnam(sys_get_temp_dir(), 'slipzip');
-        $zip = new \ZipArchive;
-        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        try {
+            $zip = new \ZipArchive;
+            $zip->open($zipPath, \ZipArchive::OVERWRITE);
 
-        // Names are compared lowercased: Windows and macOS unzip "a.pdf" and
-        // "A.pdf" onto each other.
-        $used = [];
-        $added = 0;
-        foreach ($materials as $material) {
-            $realPath = Storage::disk('local')->path($material->stored_path);
-            if (! is_file($realPath)) {
-                continue;
+            // Names are compared lowercased: Windows and macOS unzip "a.pdf" and
+            // "A.pdf" onto each other.
+            $used = [];
+            $added = 0;
+            foreach ($materials as $material) {
+                $realPath = Storage::disk('local')->path($material->stored_path);
+                if (! is_file($realPath)) {
+                    continue;
+                }
+
+                $name = $material->downloadName();
+                $ext = pathinfo($name, PATHINFO_EXTENSION);
+                $base = pathinfo($name, PATHINFO_FILENAME);
+                for ($n = 1; isset($used[mb_strtolower($name)]); $n++) {
+                    $name = $ext !== '' ? "{$base} ({$n}).{$ext}" : "{$base} ({$n})";
+                }
+                $used[mb_strtolower($name)] = true;
+
+                // PDFs and photos barely compress; storing them saves the CPU.
+                $zip->addFile($realPath, $name);
+                $zip->setCompressionName($name, \ZipArchive::CM_STORE);
+                $added++;
             }
+            $zip->close();
+        } catch (Throwable $e) {
+            @unlink($zipPath);
 
-            $name = $material->downloadName();
-            $ext = pathinfo($name, PATHINFO_EXTENSION);
-            $base = pathinfo($name, PATHINFO_FILENAME);
-            for ($n = 1; isset($used[mb_strtolower($name)]); $n++) {
-                $name = $ext !== '' ? "{$base} ({$n}).{$ext}" : "{$base} ({$n})";
-            }
-            $used[mb_strtolower($name)] = true;
-
-            // PDFs and photos barely compress; storing them saves the CPU.
-            $zip->addFile($realPath, $name);
-            $zip->setCompressionName($name, \ZipArchive::CM_STORE);
-            $added++;
+            throw $e;
         }
-        $zip->close();
 
         if ($added === 0) {
             @unlink($zipPath);

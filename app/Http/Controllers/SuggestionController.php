@@ -39,11 +39,16 @@ class SuggestionController extends Controller
             return back()->withErrors(['message' => 'Leave out the web links, please.']);
         }
 
+        $page = filled($data['page'] ?? null) ? strtok(strip_tags($data['page']), '?#') : null;
+        if (is_string($page) && ! str_starts_with($page, '/')) {
+            $page = null;
+        }
+
         $suggestion = Suggestion::create([
             'message' => strip_tags($data['message']),
             'reply_to' => filled($data['reply_to'] ?? null) ? strip_tags($data['reply_to']) : null,
             // Path only: a query string on a board page can carry ?owner=.
-            'page' => filled($data['page'] ?? null) ? strtok($data['page'], '?#') : null,
+            'page' => $page,
         ]);
 
         RateLimiter::hit($rlKey, 3600);

@@ -122,9 +122,17 @@ class OperatorController extends Controller
                 ->selectRaw('COALESCE(SUM(arrivals), 0)')
                 ->whereColumn('visit_tallies.workspace_id', 'workspaces.id')
                 ->where('day', '>=', $visitsSince), 'recent_arrivals')
-            ->when($boardQuery !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('name', 'like', "%{$boardQuery}%")
-                ->orWhere('slug', 'like', '%'.Str::slug($boardQuery).'%')))
+            ->when($boardQuery !== '', function ($q) use ($boardQuery) {
+                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $boardQuery);
+                $slugQuery = Str::slug($boardQuery);
+
+                $q->where(function ($w) use ($escaped, $slugQuery) {
+                    $w->whereRaw("name LIKE ? ESCAPE '\\'", ["%{$escaped}%"]);
+                    if ($slugQuery !== '') {
+                        $w->orWhere('slug', 'like', "%{$slugQuery}%");
+                    }
+                });
+            })
             ->when($boardSort === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             // A search still finds an archived board; the other lists leave them out.
             ->when($boardSort !== 'archived' && $boardQuery === '', fn ($q) => $q->whereNull('archived_at'))
