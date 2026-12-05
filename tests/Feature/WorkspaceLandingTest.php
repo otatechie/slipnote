@@ -229,7 +229,10 @@ class WorkspaceLandingTest extends TestCase
     {
         $this->get('/')->assertOk()
             ->assertSee('Is it only for universities?')
-            ->assertSee('Teachers use it too');
+            ->assertSee('Teachers use it too')
+            // The steps show a school class beside a university one, not only ECON courses.
+            ->assertSee("Year\u{00A0}9\u{00A0}Science")
+            ->assertSee('ECON 201 or Biology');
     }
 
     public function test_how_it_works_says_which_link_to_share(): void
@@ -238,7 +241,7 @@ class WorkspaceLandingTest extends TestCase
         // The example link carries the code real links get, so nobody expects a bare name.
         $this->get('/')->assertOk()
             ->assertSee('You get two links')
-            ->assertSee('Keep the owner link to yourself.')
+            ->assertSee('a private owner link to keep safe')
             ->assertSee('econ-level-200-k7q2xm');
     }
 

@@ -17,7 +17,6 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'csrf_token' => csrf_token(),
             'ambassadorFormUrl' => config('noteshare.ambassador_form_url'),
-            'operatorName' => config('noteshare.operator_name'),
             'flash' => [
                 'success' => $session->get('success'),
                 'created' => $session->get('created'),

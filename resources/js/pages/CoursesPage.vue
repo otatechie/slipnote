@@ -154,10 +154,10 @@ const longName = computed(() => props.workspace.name.length > 32)
 
 const sheet = ref(false)
 const editing = ref(null)
-const codeField = ref(null)
+const nameField = ref(null)
 watch(sheet, (v) => {
     if (v) {
-        setTimeout(() => codeField.value?.focus(), 50)
+        setTimeout(() => nameField.value?.focus(), 50)
     }
 })
 
@@ -168,8 +168,9 @@ const codeLooksOff = computed(() => {
     return c !== '' && !/[a-zA-Z]/.test(c)
 })
 
+// With no code the name stands in as the code (as the server does), so that is what must be unique.
 const codeDuplicate = computed(() => {
-    const c = courseForm.code.trim().toLowerCase()
+    const c = (courseForm.code.trim() || courseForm.title.trim()).toLowerCase()
     if (c === '') return false
     return props.courses.some(course =>
         course.code.trim().toLowerCase() === c
@@ -189,7 +190,8 @@ onMounted(() => {
 
 function openEdit(course) {
     editing.value = course
-    courseForm.code = course.code
+    // A course saved without a code carries its name as the code: show the code as blank.
+    courseForm.code = course.code === course.title ? '' : course.code
     courseForm.title = course.title
     courseForm.clearErrors()
     sheet.value = true
@@ -643,7 +645,7 @@ function persistOrder() {
                                     {{ course.new_count }} new
                                 </span>
                             </div>
-                            <p class="mt-0.5 text-[13px] text-muted">{{ course.title }}</p>
+                            <p v-if="course.title !== course.code" class="mt-0.5 text-[13px] text-muted">{{ course.title }}</p>
                             <span v-if="isOwner && course.materials_count === 0"
                                 @click.stop.prevent="router.visit(courseUrl(course.slug) + '#add-file')"
                                 class="mt-2 inline-flex h-11 items-center gap-1.5 rounded-full bg-neon/15 pl-3 pr-3.5 text-[13px] font-semibold text-neon sm:h-8">
@@ -732,36 +734,37 @@ function persistOrder() {
                             </button>
                         </div>
                         <p v-if="!editing" class="mb-5 text-[13px] leading-relaxed text-muted">
-                            Add a course — like PHYS 101 or CS 250. You'll go straight to it to upload files.
+                            Add a course or subject. You’ll go straight to it to upload files.
                         </p>
                         <div v-else class="mb-5"></div>
                         <form @submit.prevent="submitCourse" class="flex flex-col gap-3.5">
                             <div>
-                                <label for="code" class="mb-1 block text-[13px] font-semibold text-ink">
-                                    Course code <span class="text-danger" aria-hidden="true">*</span>
-                                </label>
-                                <p class="mb-1.5 text-[12px] text-muted">The short code your class uses.</p>
-                                <input id="code" type="text" v-model="courseForm.code" placeholder="e.g. PHYS 101"
-                                    ref="codeField" required :aria-invalid="!!courseForm.errors.code"
-                                    class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
-                                <span v-if="courseForm.errors.code" role="alert"
-                                    class="mt-1.5 block text-[13px] text-danger">{{ courseForm.errors.code }}</span>
-                                <span v-else-if="codeDuplicate" class="mt-1.5 block text-[13px] text-amber-600">This
-                                    board already has a course with this code.</span>
-                                <span v-else-if="codeLooksOff" class="mt-1.5 block text-[13px] text-amber-600">A course
-                                    code usually includes letters, like “PHYS 101”.</span>
-                            </div>
-                            <div>
                                 <label for="ctitle" class="mb-1 block text-[13px] font-semibold text-ink">
-                                    Title <span class="text-danger" aria-hidden="true">*</span>
+                                    Name <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
-                                <p class="mb-1.5 text-[12px] text-muted">The full course name.</p>
-                                <input id="ctitle" type="text" v-model="courseForm.title"
-                                    placeholder="e.g. Introductory Physics" required
+                                <input id="ctitle" type="text" v-model="courseForm.title" ref="nameField"
+                                    placeholder="e.g. Biology or Introductory Physics" required
                                     :aria-invalid="!!courseForm.errors.title"
                                     class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
                                 <span v-if="courseForm.errors.title" role="alert"
                                     class="mt-1.5 block text-[13px] text-danger">{{ courseForm.errors.title }}</span>
+                                <span v-else-if="codeDuplicate && !courseForm.code.trim()" class="mt-1.5 block text-[13px] text-amber-600">This
+                                    board already has a course called that.</span>
+                            </div>
+                            <div>
+                                <label for="code" class="mb-1 block text-[13px] font-semibold text-ink">
+                                    Code <span class="font-normal text-muted">(optional)</span>
+                                </label>
+                                <p class="mb-1.5 text-[12px] text-muted">If your class uses one.</p>
+                                <input id="code" type="text" v-model="courseForm.code" placeholder="e.g. PHYS 101"
+                                    :aria-invalid="!!courseForm.errors.code"
+                                    class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
+                                <span v-if="courseForm.errors.code" role="alert"
+                                    class="mt-1.5 block text-[13px] text-danger">{{ courseForm.errors.code }}</span>
+                                <span v-else-if="codeDuplicate && courseForm.code.trim()" class="mt-1.5 block text-[13px] text-amber-600">This
+                                    board already has a course called that.</span>
+                                <span v-else-if="codeLooksOff" class="mt-1.5 block text-[13px] text-amber-600">A course
+                                    code usually includes letters, like “PHYS 101”.</span>
                             </div>
                             <button type="submit" :disabled="courseForm.processing"
                                 class="op-press mt-1 min-h-11 cursor-pointer rounded-full bg-neon py-3 text-[15px] font-semibold text-white disabled:opacity-60">
@@ -1046,7 +1049,7 @@ function persistOrder() {
                         </label>
                         <form @submit.prevent="unlockOwner" class="mt-2 flex flex-col gap-2 sm:flex-row">
                             <input id="ownerInput" ref="ownerField" type="text" v-model="unlockForm.ownerInput" autocomplete="off"
-                                autocapitalize="off" spellcheck="false" placeholder="Paste your owner link or secret"
+                                autocapitalize="off" spellcheck="false"
                                 aria-describedby="ownerInputNote"
                                 :aria-invalid="!!errors.ownerInput"
                                 class="min-w-0 flex-1 rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[13px] text-ink shadow-inner placeholder:text-muted">

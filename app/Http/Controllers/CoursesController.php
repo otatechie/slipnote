@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class CoursesController extends Controller
@@ -248,22 +249,9 @@ class CoursesController extends Controller
         $workspace = $this->workspace();
         abort_unless($this->isOwner(), 403);
 
-        $data = $request->validate([
-            'code' => [
-                'required', 'string', 'max:40', 'regex:/[a-zA-Z]/',
-                function ($attr, $value, $fail) {
-                    $exists = Course::whereRaw('lower(trim(code)) = ?', [mb_strtolower(trim($value))])->exists();
-                    if ($exists) {
-                        $fail("This board already has a course called “{$value}”. Pick a different code.");
-                    }
-                },
-            ],
-            'title' => 'required|string|max:120',
-        ], [
-            'code.regex' => 'A course code should include letters, like “PHYS 101”.',
-        ]);
+        $data = $this->validatedCourse($request);
 
-        $base = Str::slug($data['code']) ?: 'course';
+        $base = Str::limit(Str::slug($data['code']), 60, '') ?: 'course';
         $slug = $base;
         $n = 2;
         while (Course::where('slug', $slug)->exists()) {
@@ -274,8 +262,8 @@ class CoursesController extends Controller
         $nextPosition = Course::max('position') + 1;
 
         $course = Course::create([
-            'code' => strip_tags($data['code']),
-            'title' => strip_tags($data['title']),
+            'code' => $data['code'],
+            'title' => $data['title'],
             'slug' => $slug,
             'position' => $nextPosition,
         ]);
@@ -294,32 +282,51 @@ class CoursesController extends Controller
         // WorkspaceScope constrains this to the current workspace.
         $course = Course::where('slug', $slug)->firstOrFail();
 
-        $data = $request->validate([
-            'code' => [
-                'required', 'string', 'max:40', 'regex:/[a-zA-Z]/',
-                function ($attr, $value, $fail) use ($course) {
-                    // Unique within this board, ignoring the course being edited.
-                    $exists = Course::whereRaw('lower(trim(code)) = ?', [mb_strtolower(trim($value))])
-                        ->whereKeyNot($course->id)
-                        ->exists();
-                    if ($exists) {
-                        $fail("This board already has a course called “{$value}”. Pick a different code.");
-                    }
-                },
-            ],
-            'title' => 'required|string|max:120',
-        ], [
-            'code.regex' => 'A course code should include letters, like “PHYS 101”.',
-        ]);
+        $data = $this->validatedCourse($request, $course);
 
         // Slug is left untouched: classmates' shared /c/{slug} links stay valid.
         $course->update([
-            'code' => strip_tags($data['code']),
-            'title' => strip_tags($data['title']),
+            'code' => $data['code'],
+            'title' => $data['title'],
         ]);
 
         return redirect()
             ->route('courses.index', ['workspace' => $workspace->slug])
             ->with('created', "\u{201C}{$course->code}\u{201D} updated.");
+    }
+
+    /**
+     * A course needs a name; a code is optional, since a school's "Biology" has none.
+     * Without one the name stands in as the code, so links, zips and share messages
+     * that lead with the code keep working, and pages show the name once.
+     *
+     * @return array{code: string, title: string}
+     */
+    private function validatedCourse(Request $request, ?Course $editing = null): array
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:120',
+            'code' => ['nullable', 'string', 'max:40', 'regex:/[a-zA-Z]/'],
+        ], [
+            'title.required' => 'Give the course a name.',
+            'code.regex' => 'A course code should include letters, like “PHYS 101”.',
+        ]);
+
+        $title = trim(strip_tags($data['title']));
+        $code = trim(strip_tags((string) ($data['code'] ?? '')));
+        $field = $code === '' ? 'title' : 'code';
+        $code = $code === '' ? $title : $code;
+
+        // Unique within this board (WorkspaceScope), ignoring the course being edited.
+        $taken = Course::whereRaw('lower(trim(code)) = ?', [mb_strtolower($code)])
+            ->when($editing, fn ($q) => $q->whereKeyNot($editing->id))
+            ->exists();
+        if ($taken) {
+            throw ValidationException::withMessages([
+                $field => "This board already has a course called “{$code}”. Pick a different one.",
+            ]);
+        }
+
+        return ['code' => $code, 'title' => $title];
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Material;
 use App\Services\TelegramNotifier;
 use App\Support\ClientKey;
 use App\Support\LastSeen;
+use App\Support\MyUploads;
 use App\Support\RecentWorkspaces;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
@@ -74,6 +75,7 @@ class CourseController extends Controller
             ->groupBy('section')
             ->pluck('total', 'section');
 
+        $isOwner = $this->isOwner();
         $materials = $query->get()->map(fn ($m) => [
             'id' => $m->id,
             'section' => $m->section,
@@ -90,14 +92,19 @@ class CourseController extends Controller
             'is_new' => $m->created_at->getTimestamp() > $newSince,
             'download_url' => $m->downloadUrl(),
             'preview_url' => $m->previewUrl(),
-            'delete_url' => route('material.destroy', ['material' => $m->id, 'token' => 'owner']),
+            // Owner mode deletes anything; otherwise only a file this browser uploaded.
+            'delete_url' => match (true) {
+                $isOwner => route('material.destroy', ['material' => $m->id, 'token' => 'owner']),
+                MyUploads::holds($request, $m->manage_token) => route('material.destroy-mine', ['workspace' => $workspace->slug, 'slug' => $course->slug, 'material' => $m->id]),
+                default => null,
+            },
             'title' => $m->title,
         ]);
 
         return Inertia::render('CoursePage', [
             'workspace' => ['name' => $workspace->name, 'slug' => $workspace->slug],
             'course' => ['id' => $course->id, 'code' => $course->code, 'title' => $course->title, 'slug' => $course->slug],
-            'isOwner' => $this->isOwner(),
+            'isOwner' => $isOwner,
             'storageFull' => $workspace->storageFull(),
             'canUpload' => ! $workspace->uploads_owner_only || $this->isOwner(),
             'storageUsed' => $storageUsed = $workspace->storageBytes(),
@@ -279,7 +286,27 @@ class CourseController extends Controller
 
         $count = $materials->count();
 
-        return back()->with('notice', $count === 1 ? 'File removed.' : "{$count} files removed.");
+        return back()
+            ->with('notice', $count === 1 ? 'File removed.' : "{$count} files removed.")
+            ->withCookie(MyUploads::remove($request, $materials->pluck('manage_token')->all()));
+    }
+
+    /** The uploader deleting their own file later, from the browser that uploaded it. */
+    public function destroyMine(Request $request, string $workspaceSlug, string $slug, int $material)
+    {
+        $this->workspace();
+        // WorkspaceScope keeps both lookups on this board.
+        $course = Course::where('slug', $slug)->firstOrFail();
+        $material = $course->materials()->whereKey($material)->firstOrFail();
+
+        abort_unless(MyUploads::holds($request, $material->manage_token), 403);
+
+        $token = $material->manage_token;
+        $material->discard();
+
+        return back()
+            ->with('notice', 'File removed.')
+            ->withCookie(MyUploads::remove($request, [$token]));
     }
 
     public function pin(Request $request, string $workspaceSlug, string $slug, int $material)
@@ -573,7 +600,7 @@ class CourseController extends Controller
             $message .= " {$failed} couldn’t be saved — try those again.";
         }
 
-        return back()->with([
+        $response = back()->with([
             'uploaded' => $message,
             'manageUrl' => $count === 1 ? $created[0]->manageUrl() : null,
             // Several files: one Undo for the lot, by each file's own manage_token.
@@ -585,6 +612,10 @@ class CourseController extends Controller
             'addedName' => $count === 1 ? $created[0]->displayName() : null,
             'addedCount' => $count,
         ]);
+
+        return $byOwner
+            ? $response
+            : $response->withCookie(MyUploads::add($request, array_map(fn (Material $m) => $m->manage_token, $created)));
     }
 
     private function sanitizeFilename(string $name): string

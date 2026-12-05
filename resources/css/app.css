@@ -524,24 +524,24 @@ html:has(dialog[open], [role='dialog'][aria-modal='true']) {
     }
 }
 
+/* Notebook paper from 640px up. On a phone the margin cost a seventh of the width and
+   the 32px rules forced loose line spacing, so there it is a plain card. */
 .lp-close {
-    --lp-margin: 28px;
     --lp-rule: color-mix(in srgb, #e5484d 60%, transparent);
-    padding-left: calc(var(--lp-margin) + 22px);
     background-color: var(--color-surface);
-    background-image:
-        linear-gradient(to right,
-            transparent var(--lp-margin),
-            var(--lp-rule) var(--lp-margin) calc(var(--lp-margin) + 1.5px),
-            transparent calc(var(--lp-margin) + 1.5px)),
-        repeating-linear-gradient(to bottom,
-            transparent 0 31px,
-            color-mix(in srgb, var(--color-neon) 11%, transparent) 31px 32px);
 }
 @media (min-width: 640px) {
     .lp-close {
         --lp-margin: 56px;
         padding-left: calc(var(--lp-margin) + 32px);
+        background-image:
+            linear-gradient(to right,
+                transparent var(--lp-margin),
+                var(--lp-rule) var(--lp-margin) calc(var(--lp-margin) + 1.5px),
+                transparent calc(var(--lp-margin) + 1.5px)),
+            repeating-linear-gradient(to bottom,
+                transparent 0 31px,
+                color-mix(in srgb, var(--color-neon) 11%, transparent) 31px 32px);
     }
 }
 /* On dark, a bright red rule reads as a glitch, not a notebook margin. */

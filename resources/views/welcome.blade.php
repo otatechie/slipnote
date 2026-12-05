@@ -57,7 +57,7 @@
         </header>
 
         <main>
-            @php $heroHost = 'slipnote.co'; @endphp
+            @php $heroHost = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'slipnote.co'; @endphp
             <section class="px-4 pb-10 pt-8 sm:px-6 sm:pb-14 sm:pt-12">
                 <div class="mx-auto grid max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
                     <div>
@@ -75,6 +75,9 @@
                                 See how it works
                             </a>
                         </div>
+                        <p class="mt-4 text-[14px] text-muted">
+                            Already have a board? <a href="{{ route('start') }}" class="font-medium text-ink underline decoration-muted/50 underline-offset-4 hover:decoration-ink">Open one here</a>.
+                        </p>
                     </div>
 
                     <figure role="img" aria-label="Your class group chat. A classmate asks who has the ECON 201 slides, another says it was sent last week, scroll up. You post the SlipNote board link, with 6 courses and 48 files, and a classmate replies: finally."
@@ -146,7 +149,7 @@
                         <p class="mt-2 max-w-sm text-[16px] leading-7 text-muted">One person sets the board up. Everyone else only needs the link.</p>
 
                         {{-- What a course looks like once the class has used it for a few weeks. --}}
-                        <figure role="img" aria-label="A course page on a board: ECON 201 Microeconomics, with files from classmates and the lecturer under Notes, Slides and Past papers."
+                        <figure role="img" aria-label="A course page on a board: ECON 201 Microeconomics, with files under Notes, Slides and Past papers."
                                 class="mt-6 w-full max-w-sm overflow-hidden rounded-2xl bg-surface">
                             <div class="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
                                 <div class="min-w-0">
@@ -158,9 +161,9 @@
                             {{-- Mirrors a real course page: section order, type badge (tablet up, as there) and
                                  who · when · size, with the type before the size on phones, where the badge is hidden. --}}
                             @foreach ([
-                                ['Notes', [['Ama’s notes, weeks 1–3', 'PDF', 'Ama · 2h ago', '640 KB']]],
-                                ['Slides', [['Week 3 — Elasticity', 'PPTX', 'Dr. Owusu · 2d ago', '4.1 MB'], ['Week 2 — Supply and demand', 'PPTX', 'Dr. Owusu · 1w ago', '3.6 MB']]],
-                                ['Past papers', [['2024 end of semester', 'PDF', 'Kofi · 3w ago', '1.2 MB'], ['2023 end of semester', 'PDF', 'Yaw · 1mo ago', '980 KB']]],
+                                ['Notes', [['Ama’s notes, weeks 1–3', 'PDF', '2h ago', '640 KB']]],
+                                ['Slides', [['Week 3 — Elasticity', 'PPTX', '2d ago', '4.1 MB']]],
+                                ['Past papers', [['2024 end of semester', 'PDF', '3w ago', '1.2 MB']]],
                             ] as [$section, $files])
                                 <div class="border-t border-sky/70">
                                     <p class="px-4 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ $section }}</p>
@@ -176,13 +179,20 @@
                                 </div>
                             @endforeach
                         </figure>
+                        @if (filled(config('noteshare.demo_board')))
+                            <p class="mt-3 text-[14px] text-muted">
+                                <a href="{{ route('demo') }}" class="inline-flex items-center gap-1 font-semibold text-neon underline-offset-4 hover:underline">
+                                    Try an example board <span aria-hidden="true">→</span>
+                                </a>
+                            </p>
+                        @endif
                     </div>
 
                     <ol>
                         @foreach ([
-                            ['link', 'Name the board', 'Name it after your class, like ECON Level 200. You get two links: the board’s link, and a private owner link to keep safe.'],
-                            ['courses', 'Add your courses', 'Add a course for each subject, like ECON 201. Each gets a place for notes, slides and past papers.'],
-                            ['share', 'Share the link', 'Post the board’s link in your WhatsApp group or show its QR code in class. Keep the owner link to yourself. Classmates can read, download and add files.'],
+                            ['link', 'Name the board', 'Name it after your class, like ECON Level 200 or Year 9 Science. You get two links: the board’s link, and a private owner link to keep safe.'],
+                            ['courses', 'Add your courses', 'Add a course for each subject, like ECON 201 or Biology. Each gets a place for notes, slides and past papers.'],
+                            ['share', 'Share the link', 'Post the board’s link in your WhatsApp group or show its QR code in class. Classmates can read, download and add files.'],
                         ] as $i => [$kind, $title, $body])
                             <li class="relative flex gap-5 {{ $loop->last ? '' : 'pb-10' }}">
                                 @unless ($loop->last)
@@ -243,23 +253,22 @@
 
                     <table class="mt-8 w-full table-fixed border-separate border-spacing-0 text-left sm:mt-10">
                         <thead>
-                            <tr>
-                                <th scope="col" class="hidden pb-5 align-bottom text-[13px] font-medium text-muted sm:table-cell sm:w-[40%]">What you want to do</th>
+                            {{-- Phones have no header row: each cell names its tool itself, so a task and its
+                                 three answers are read together, with nothing pinned at the top to glance back at. --}}
+                            <tr class="hidden sm:table-row">
+                                <th scope="col" class="pb-5 align-bottom text-[13px] font-medium text-muted sm:w-[40%]">What you want to do</th>
                                 @foreach ($columns as $col)
-                                    {{-- On phones each task gets its own row, so the names stay pinned while the rows scroll past. --}}
-                                    <th scope="col" class="sticky top-16 z-10 bg-base px-2 pb-3 pt-3 text-center align-bottom font-normal sm:static sm:px-5 sm:pb-5 sm:pt-6 {{ $col['pick'] ? $pickCell.' sm:rounded-t-2xl' : 'sm:bg-transparent' }}">
-                                        <span class="flex flex-col items-center gap-1.5 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-2">
-                                            <span class="text-[14px] font-semibold leading-5 sm:text-[16px] {{ $col['pick'] ? 'text-neon' : 'text-ink' }}"><span class="sm:hidden">{{ $col['short'] }}</span><span class="hidden sm:inline">{{ $col['name'] }}</span></span>
-                                        </span>
-                                    </th>
+                                    <th scope="col" class="px-5 pb-5 pt-6 text-center align-bottom text-[16px] font-semibold {{ $col['pick'] ? $pickCell.' rounded-t-2xl text-neon' : 'text-ink' }}">{{ $col['name'] }}</th>
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($rows as $r => [$task, $cells])
                                 @php $last = $r === count($rows) - 1; @endphp
+                                {{-- On phones each task is a block: its name, then its three answers, each
+                                     labelled with its tool. --}}
                                 <tr class="sm:hidden">
-                                    <th scope="colgroup" colspan="3" class="px-0 pb-1 pt-5 text-left text-[15px] font-medium leading-6 text-ink">{{ $task }}</th>
+                                    <th scope="colgroup" colspan="3" class="px-0 pb-2 text-left text-[15px] font-medium leading-6 text-ink {{ $r > 0 ? 'pt-6' : 'pt-0' }}">{{ $task }}</th>
                                 </tr>
                                 {{-- A hairline between desktop rows carries the eye from the task to the last column. --}}
                                 @php $rule = $r > 0 ? ' sm:border-t sm:border-sky/70' : ''; @endphp
@@ -267,11 +276,12 @@
                                     <th scope="row" class="hidden py-3.5 pr-4 align-top text-[15px] font-normal leading-6 text-ink sm:table-cell{{ $rule }}">{{ $task }}</th>
                                     @foreach ($cells as $i => [$state, $note])
                                         @php $pick = $columns[$i]['pick']; @endphp
-                                        <td class="px-2 pb-3 pt-2 text-center align-top sm:px-5 sm:py-3.5{{ $rule }} {{ $pick ? $pickCell.($last ? ' sm:rounded-b-2xl sm:pb-7' : '') : '' }}">
-                                            {{-- A partial answer is its note alone: a bare ⊖ read as "no". The words
-                                                 are centred on the line of the 24px marks beside them; padding does it on
-                                                 phones, so a note that wraps in a narrow column stays tight. --}}
-                                            <span class="inline-flex flex-col items-center gap-1 p-1.5 sm:p-0">@if ($state === 'part' && $note)<span class="py-1 text-[12px] leading-4 text-muted sm:py-0 sm:text-[13px] sm:leading-6"><span class="sr-only">Partly: </span>{{ $note }}</span>@else{!! $marks[$pick && $state === 'yes' ? 'yes-pick' : $state] !!}@if ($note)<span class="text-[12px] leading-4 text-muted">{{ $note }}</span>@endif @endif</span>
+                                        <td class="px-1 py-0 text-center align-top sm:px-5 sm:py-3.5{{ $rule }} {{ $pick ? $pickCell.($last ? ' sm:rounded-b-2xl sm:pb-7' : '') : '' }}">
+                                            {{-- A partial answer is its note alone: a bare ⊖ read as "no". --}}
+                                            <span class="flex flex-col items-center gap-2 px-1 pb-3.5 pt-3 sm:gap-1 sm:p-0">
+                                                <span class="text-[12px] font-semibold leading-4 sm:hidden {{ $pick ? 'text-neon' : 'text-muted' }}">{{ $columns[$i]['short'] }}</span>
+                                                @if ($state === 'part' && $note)<span class="py-1 text-[12px] leading-4 text-muted sm:py-0 sm:text-[13px] sm:leading-6"><span class="sr-only">Partly: </span>{{ $note }}</span>@else{!! $marks[$pick && $state === 'yes' ? 'yes-pick' : $state] !!}@if ($note)<span class="text-[12px] leading-4 text-muted">{{ $note }}</span>@endif @endif
+                                            </span>
                                         </td>
                                     @endforeach
                                 </tr>
@@ -293,7 +303,7 @@
                     ['Is it only for universities?', 'No.', 'Teachers use it too: one board per class, a course for each subject, and uploads locked so only they add files. Their students just need the link.', ['Want one space for your whole school? Talk to us.', route('schools').'#ask']],
                     ['Who can see the files on a board?', 'Anyone with the link.', 'Boards are hidden from search engines and the links cannot be guessed, but a link can be passed on. Don’t upload anything you wouldn’t want a stranger to read.'],
                     ['What files can I upload?', 'PDF, Word, PowerPoint and images (PNG or JPG), up to 25 MB each.', "A board holds up to {$capLabel} in all. Deleting old files frees the space."],
-                    ['Who can delete a file?', 'The person who uploaded it, and whoever set up the board.', 'After you upload, you get a link to delete your file. The person who set up the board can remove any file with their owner link. Everyone else can only read and add.'],
+                    ['Who can delete a file?', 'The person who uploaded it, and whoever set up the board.', 'After you upload, you can delete your file from the same phone or computer for 30 days. The person who set up the board can remove any file with their owner link. Everyone else can only read and add.'],
                     ['What if I lose my owner link?', 'We can email you a new one.', 'Add a recovery email on the board while you still have the owner link. Without one, the board stays up but can’t be managed.'],
                     ['What does SlipNote collect about me?', 'Almost nothing.', 'No accounts, no advertising and no tracking of individuals. It keeps the files you upload and a daily count of visits by country. The privacy page lists everything.'],
                 ];
@@ -343,13 +353,13 @@
             </section>
 
             <section class="px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-6">
-                {{-- py-8 matches the 32px rule spacing in .lp-close, so the text sits on the lines. --}}
-                <div class="lp-close mx-auto flex max-w-5xl flex-col items-start gap-5 overflow-hidden rounded-2xl py-8 pr-6 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_16px_40px_-24px_rgba(16,24,40,0.3)] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:pr-10">
+                {{-- From 640px, py-8 and leading-8 match the 32px rule spacing in .lp-close, so the text sits on the lines. --}}
+                <div class="lp-close mx-auto flex max-w-5xl flex-col items-stretch gap-5 overflow-hidden rounded-2xl p-6 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_16px_40px_-24px_rgba(16,24,40,0.3)] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:py-8 sm:pr-10">
                     <div>
-                        <h2 class="max-w-xl text-balance text-[22px] font-bold leading-8 tracking-[-0.02em] text-ink sm:text-[26px]">
+                        <h2 class="max-w-xl text-balance text-[22px] font-bold leading-7 tracking-[-0.02em] text-ink sm:text-[26px] sm:leading-8">
                             Give your class one link for every file
                         </h2>
-                        <p class="mt-1 max-w-lg text-pretty text-[15px] leading-8 text-muted sm:max-w-2xl">
+                        <p class="mt-2 max-w-lg text-pretty text-[15px] leading-6 text-muted sm:mt-1 sm:max-w-2xl sm:leading-8">
                             Set it up once. Classmates open it, find what they need, and add what they have.
                         </p>
                     </div>

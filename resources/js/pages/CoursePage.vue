@@ -606,7 +606,7 @@ watch(() => props.materials, () => { selected.value = [] })
                         <span class="truncate">{{ workspace.name }}</span>
                     </Link>
                     <h1 ref="courseHeading" tabindex="-1" class="op-title truncate text-[1.6rem] font-bold text-ink outline-none sm:text-[1.85rem]">{{ course.code }}</h1>
-                    <p class="mt-0.5 truncate text-[14px] text-muted">{{ course.title }}</p>
+                    <p v-if="course.title !== course.code" class="mt-0.5 truncate text-[14px] text-muted">{{ course.title }}</p>
                 </div>
                 <button v-if="canUpload && !storageFull && resultCount > 0" type="button" @click="uploadOpen = true"
                         class="op-press hidden h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex sm:h-9">
@@ -671,7 +671,6 @@ watch(() => props.materials, () => { selected.value = [] })
                              class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted">
                             <button type="button" @click="confirmingUndo = true"
                                     class="-my-3 inline-flex min-h-11 cursor-pointer items-center font-semibold text-ink underline decoration-muted/50 underline-offset-2 hover:decoration-ink sm:my-0 sm:min-h-0">Undo upload</button>
-                            <span>· only until you leave</span>
                         </div>
                         <button v-if="canUpload && !storageFull && !uploadOpen" type="button" @click="uploadOpen = true"
                                 class="-my-3 mt-0.5 inline-flex min-h-11 cursor-pointer items-center gap-1 text-[13px] font-semibold text-neon hover:underline sm:my-0 sm:mt-1 sm:min-h-0">
@@ -1072,6 +1071,12 @@ watch(() => props.materials, () => { selected.value = [] })
                                         <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-44 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
+                                        <!-- Only on a file this browser uploaded: the server sends a delete_url for nothing else. -->
+                                        <button v-if="material.delete_url" type="button"
+                                                @click="$event.target.closest('details')?.removeAttribute('open'); askDeleteFile(material)"
+                                                class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-danger hover:bg-danger/10 sm:min-h-0">
+                                            Delete this file
+                                        </button>
                                         <button type="button"
                                                 @click="$event.target.closest('details')?.removeAttribute('open'); openReport(material)"
                                                 class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-danger hover:bg-danger/10 sm:min-h-0">
@@ -1122,7 +1127,6 @@ watch(() => props.materials, () => { selected.value = [] })
                         {{ reportReason === 'Other' ? 'What\'s wrong with it?' : 'Add a note (optional)' }}
                     </label>
                     <textarea id="reportNote" v-model="reportNote" rows="2" :maxlength="reportNoteMax"
-                              placeholder="Anything the operator should know"
                               class="mt-1.5 w-full resize-none rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[14px] text-ink shadow-inner placeholder:text-muted"></textarea>
                     <p v-if="reportNote.length > 200" aria-live="polite"
                        class="mt-1 text-right text-[11px] tabular-nums"

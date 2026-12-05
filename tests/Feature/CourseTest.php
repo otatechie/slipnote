@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\InteractsWithWorkspace;
 use Tests\TestCase;
@@ -323,10 +324,73 @@ class CourseTest extends TestCase
 
         $this->unlockOwnerSession();
 
+        // The name is required; the code is optional.
         $this->put(route('courses.update', $this->wsParams(['slug' => 'phys-101'])), [
             'code' => '',
             'title' => '',
-        ])->assertSessionHasErrors(['code', 'title']);
+        ])->assertSessionHasErrors(['title'])->assertSessionDoesntHaveErrors(['code']);
+    }
+
+    public function test_a_course_can_be_just_a_name(): void
+    {
+        // A school subject has no code: the name stands in, so pages and links work as before.
+        $this->unlockOwnerSession();
+
+        $this->post(route('courses.store', $this->wsParams()), [
+            'code' => '',
+            'title' => 'Biology',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $course = Course::firstWhere('title', 'Biology');
+        $this->assertSame('Biology', $course->code);
+        $this->assertSame('biology', $course->slug);
+    }
+
+    public function test_clearing_a_code_on_edit_leaves_the_name_as_the_code(): void
+    {
+        Course::create(['code' => 'BIO 9', 'title' => 'Biology', 'slug' => 'bio-9']);
+
+        $this->unlockOwnerSession();
+
+        $this->put(route('courses.update', $this->wsParams(['slug' => 'bio-9'])), [
+            'code' => '',
+            'title' => 'Biology',
+        ])->assertSessionHasNoErrors();
+
+        $course = Course::firstWhere('slug', 'bio-9');
+        $this->assertSame('Biology', $course->code);
+    }
+
+    public function test_a_name_only_course_is_still_unique_on_its_board(): void
+    {
+        Course::create(['code' => 'Biology', 'title' => 'Biology', 'slug' => 'biology']);
+
+        $this->unlockOwnerSession();
+
+        // With no code, the clash is the name's, so the error sits on the name field.
+        $this->post(route('courses.store', $this->wsParams()), [
+            'code' => '',
+            'title' => 'biology',
+        ])->assertSessionHasErrors(['title']);
+
+        $this->assertSame(1, Course::count());
+    }
+
+    public function test_the_same_name_on_another_board_does_not_clash(): void
+    {
+        [$other] = Workspace::provision('Other class');
+        $this->actingInWorkspace($other);
+        Course::create(['code' => 'Biology', 'title' => 'Biology', 'slug' => 'biology']);
+        $this->actingInWorkspace($this->workspace);
+
+        $this->unlockOwnerSession();
+
+        $this->post(route('courses.store', $this->wsParams()), [
+            'code' => '',
+            'title' => 'Biology',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, Course::where('title', 'Biology')->count());
     }
 
     public function test_a_course_with_files_has_a_materials_max_created_at(): void

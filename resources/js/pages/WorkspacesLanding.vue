@@ -305,7 +305,7 @@ function confirmForget() {
                     <label for="name" class="block text-[13px] font-semibold text-ink">Your class</label>
                     <p class="mb-2 mt-0.5 text-[12px] text-muted">One board for the whole class. You'll add each course inside it.</p>
                     <input id="name" ref="nameField" type="text" v-model="createForm.name"
-                           placeholder="Computer Science - Level 100" :autofocus="!returning"
+                           placeholder="e.g. ECON Level 200" :autofocus="!returning"
                            class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted shadow-sm">
 
                     <div class="mt-2 text-[12px]">
@@ -315,7 +315,7 @@ function confirmForget() {
                             · ends in a code, so it can't be guessed
                         </span>
                         <span v-else class="text-muted">
-                            Your link will look like <span class="font-medium text-ink">/computer-science-level-100-k7q2m9</span>
+                            Your link will look like <span class="font-medium text-ink">/econ-level-200-k7q2m9</span>
                         </span>
                     </div>
 

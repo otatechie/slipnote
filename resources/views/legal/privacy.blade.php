@@ -25,7 +25,7 @@
                 <li>A <strong>display title</strong> for a file if you typed one instead of using the filename (optional, free text).</li>
                 <li>The <strong>time each file was uploaded</strong>, shown publicly on the file's row.</li>
                 <li>The <strong>board name</strong> you typed and the link derived from it.</li>
-                <li>The <strong>course code and title</strong> the owner created.</li>
+                <li>The <strong>course names</strong> the owner created, and their codes if given.</li>
                 <li>An <strong>uploader name</strong>, only on files uploaded while SlipNote still asked for one (it no longer does).</li>
                 <li>Whether a file was <strong>uploaded by the board's owner</strong> (not shown on the board), and whether the owner <strong>pinned</strong> it.</li>
                 <li>A one-time <strong>manage token</strong> for each upload. It is what the "delete your own file" link contains, so it stays with the file until the file is deleted.</li>
@@ -45,6 +45,7 @@
                 <li>A small browser-side <strong>recent boards</strong> cookie if you open a board in owner mode, so this browser can show shortcuts back to boards you've recently managed.</li>
                 <li>A short-lived <strong>referral</strong> cookie if you arrive through a campus ambassador's link, holding only that ambassador's code. It is used once, when a board is created, to note which ambassador introduced it, and is then removed. It records nothing about you.</li>
                 <li>A small browser-side <strong>last visited</strong> cookie recording when this browser last opened each course, so files added since can be marked as new. It holds course ids and timestamps only, and never leaves your browser except to load the page.</li>
+                <li>A small browser-side <strong>your uploads</strong> cookie when you upload a file, so you can delete it later from the same browser. It holds a private key for each file you uploaded (up to 25), is encrypted, and expires after 30 days.</li>
                 <li>A browser-side <strong>theme preference</strong> (light, dark, or system) stored locally on this device only.</li>
             </ul>
         </section>
@@ -61,7 +62,7 @@
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">Your rights</h2>
-            <p class="text-[14px] text-ink">Depending on where you live (for example under GDPR or CCPA), you may have the right to access, correct, or delete personal information about you, or to object to its processing. Because SlipNote holds so little — no accounts, no profiles — most of this is self-service: delete your own file with its delete link, or ask the board owner or site operator. For anything else, contact the operator of the specific site.</p>
+            <p class="text-[14px] text-ink">Depending on where you live (for example under GDPR or CCPA), you may have the right to access, correct, or delete personal information about you, or to object to its processing. Because SlipNote holds so little — no accounts, no profiles — most of this is self-service: delete your own file from the browser you uploaded it from, or ask the board owner or site operator. For anything else, contact the operator of the specific site.</p>
         </section>
 
         <section>
@@ -85,7 +86,7 @@
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">Deleting your data</h2>
-            <p class="text-[14px] text-ink">An uploader can remove their own file via the one-time delete link shown after upload. The board owner can delete any file on their board, and can add, change, or remove the board's recovery email. The owner can also delete the whole board from Board settings: the board, its courses and every file on it are deleted at once and can't be restored. The site operator can delete a board too, for example one that breaks the Terms or whose owner asks for it to be removed, or archive it, which closes it but keeps everything on it.</p>
+            <p class="text-[14px] text-ink">An uploader can remove their own file from the browser they uploaded it from, for 30 days. The board owner can delete any file on their board, and can add, change, or remove the board's recovery email. The owner can also delete the whole board from Board settings: the board, its courses and every file on it are deleted at once and can't be restored. The site operator can delete a board too, for example one that breaks the Terms or whose owner asks for it to be removed, or archive it, which closes it but keeps everything on it.</p>
         </section>
 
         <section>

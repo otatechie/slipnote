@@ -27,7 +27,8 @@ class OperatorIdentityTest extends TestCase
             ->assertSee('Who runs SlipNote')
             ->assertSee('Kinetics Worth, independently')
             ->assertSee('hello@example.com')
-            ->assertSee('for classes by Kinetics Worth', false);
+            // Named on the lecturers page only, not in every footer.
+            ->assertDontSee('for classes by', false);
     }
 
     public function test_no_name_is_shown_when_none_is_set(): void
@@ -35,8 +36,7 @@ class OperatorIdentityTest extends TestCase
         config(['noteshare.operator_name' => null]);
 
         $this->get('/lecturers')->assertOk()
-            ->assertDontSee('Who runs SlipNote')
-            ->assertDontSee('for classes by', false);
+            ->assertDontSee('Who runs SlipNote');
     }
 
     public function test_the_footer_carries_this_years_colophon(): void
