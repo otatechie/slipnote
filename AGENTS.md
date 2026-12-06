@@ -86,5 +86,6 @@ Each of these shipped or nearly shipped once. Check for them.
 ## Releases
 
 One commit → one annotated tag → one GitHub release, titled
-`vX.Y.Z — <commit subject>`. Minor bump for a feature, patch bump for a fix.
+`vX.Y.Z — <short title>` (a few words, not the commit subject). Notes are
+short too. Minor bump for a feature, patch bump for a fix.
 The `release` skill in `.claude/skills/release/` has the steps.

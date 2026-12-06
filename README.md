@@ -2,13 +2,14 @@
   <img src="https://raw.githubusercontent.com/otatechie/slipnote/main/public/logo-banner.png" alt="SlipNote" width="440">
 </p>
 
-A dead-simple materials board for students. No accounts, no login — anyone
-with the link can browse, download, and contribute course files across three
-sections: **Notes, Slides, Past Papers**.
+A dead-simple materials board for a class, at a school, college or
+university. No accounts, no login — anyone with the link can browse, download,
+and contribute course files across three sections: **Notes, Slides, Past
+Papers**.
 
-**Workspaces (multi-tenant).** The site root (`/`) lets anyone create or
-open a *workspace* — an isolated board with its own courses, owner secret,
-and optional upload passphrase. Workspaces never see each other. Creating one
+**Workspaces (multi-tenant).** `/start` lets anyone create or open a
+*workspace* (a "board" in the UI) — an isolated board with its own courses
+and owner secret. Workspaces never see each other. Creating one
 yields a one-time **owner link** (the only credential), the same capability-URL
 idea as the per-file delete token.
 
@@ -24,18 +25,22 @@ Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
   scaled to about 4 megapixels if larger: a 3–6 MB phone photo becomes well
   under 1 MB, and its EXIF, GPS location included, is dropped. Screenshots
   (PNG) and documents go up untouched.
-- **Uploader delete** — a single-file upload gets a secret token; the success
-  banner shows a one-time "Undo upload" link, good only for that page view.
-  Holding the token is the only credential. A batch upload gets one Undo that
-  removes every file in it, by each file's own token.
-- **Owner mode** — visit `/<workspace>?owner=SECRET` to unlock a per-row
-  "Delete" on every file for the session; "Lock board" leaves owner mode on
-  the current device. The secret is per-workspace, stored only as a bcrypt
-  hash, and shown once at creation.
-- **Optional upload passphrase** — each workspace can gate uploads behind its
-  own passphrase (entered once per session). Empty = open (the default).
+- **Uploader delete** — every upload gets a secret per-file token. The receipt
+  offers "Undo upload", which removes the whole batch. The uploader's browser
+  also keeps those tokens in an encrypted, httpOnly cookie for 30 days, so
+  "Delete this file" stays in that file's menu on the same browser. Holding
+  the token is the only credential.
+- **Owner mode** — visit `/<workspace>?owner=SECRET` to unlock owner controls
+  for the session; "Exit owner mode on this device" in Board settings leaves
+  it. The secret is per-workspace, stored only as a bcrypt hash, and shown
+  once at creation. Board settings can also reset the owner link, which signs
+  out every other browser.
+- **Owner-only uploads** — "Anyone with the link can add files" in Board
+  settings is on by default. Off, the server refuses uploads from anyone but
+  the owner; reading is never locked. (Older workspaces may still carry an
+  upload passphrase; new ones can't set one.)
 - **Optional Telegram notifications** — set `TELEGRAM_BOT_TOKEN` and
-  `TELEGRAM_CHAT_ID` to post a one-line notice on every upload. Outbound only,
+  `TELEGRAM_CHAT_ID` to post a notice for each upload batch. Outbound only,
   sent after the response and failure-swallowed. Empty = disabled.
 - **Reporting & operator moderation** — every file has a Report button; reports
   surface on an operator dashboard at `/operator` (gated by `OPERATOR_SECRET`),
@@ -56,7 +61,7 @@ Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
   slides and handouts.
 - **Live search + sort** — multi-word, separator-tolerant search over title and
   filename (so "past paper" finds `past_papers_2023.pdf`); sort Newest / Oldest
-  / A–Z.
+  / A–Z, or Board order once the owner has arranged a course.
 - **Long courses stay short** — jump buttons (Notes 59 · Slides 8 · Past
   papers 24) under the search box, and long sections fold to their newest rows
   with a "Show all" (5 on phones, 15 on desktop).
@@ -92,12 +97,19 @@ php artisan serve
 
 The site root (`/`) explains SlipNote; `/start` is the workspace landing:
 **create** a workspace (save the one-time owner link) or **open** an existing
-one by name. Create and manage
-courses in **owner mode** (`/<workspace>?owner=SECRET`): add, edit code/title
-(the slug stays fixed so shared `/c/<slug>` links keep working), reorder, and
-bulk-delete files. Course slugs are unique *within* a workspace. `/start`
-also lists the last twenty boards opened as owner on this device, from a
-cookie of slugs, so a teacher with a board per class finds them all.
+one by its link. Create and manage courses in **owner mode**
+(`/<workspace>?owner=SECRET`): add a course by name (a code like `PHYS 101` is
+optional), edit it (the slug stays fixed so shared `/c/<slug>` links keep
+working), reorder courses and files, pin, rename or move files, and
+bulk-delete. Course codes (the name, when there is no code) are unique
+*within* a workspace, ignoring case.
+`/start` also lists the last twenty boards opened as owner on this device,
+from a cookie of slugs, so a teacher with a board per class finds them all.
+
+A workspace with no files that nobody has opened for 30 days is removed by
+`boards:prune-abandoned` (daily on the scheduler, and also once a day when
+the site is used). Owners with a recovery email are warned a week before. A
+workspace with files is never removed automatically.
 
 ### Owner recovery (opt-in)
 
@@ -123,7 +135,9 @@ driver is `log` or `array`.
   the secret only when the mailed restore link is confirmed.
 - **Two tokens per file.** The public download address (`download_token`) and
   the uploader's private delete capability (`manage_token`) are separate
-  columns. The page hands every visitor the former and never the latter.
+  columns. The page hands every visitor the former and never the latter; the
+  uploader's own browser holds its tokens only in an encrypted, httpOnly
+  cookie.
 - **Recovery email encrypted at rest**; recovery responses don't reveal whether
   an email matched (no enumeration).
 - **HTTP security headers** via `SecureHeaders` middleware: `nosniff`,

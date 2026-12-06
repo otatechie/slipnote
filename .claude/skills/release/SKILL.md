@@ -18,10 +18,10 @@ this conversation. Approval for an earlier push doesn't carry over.
 3. **Merge and push.** From the branch: `git switch main`,
    `git merge --ff-only <branch>`, `git push origin main`.
 4. **Tag each commit**, annotated, message = title:
-   `git tag -a vX.Y.Z <sha> -m "vX.Y.Z — <commit subject>"`, then
+   `git tag -a vX.Y.Z <sha> -m "vX.Y.Z — <short title>"`, then
    `git push origin --tags`.
 5. **Release each tag**, oldest first. Write the notes to a file, then:
-   `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z — <subject>" --notes-file <file> --latest=false`.
+   `gh release create vX.Y.Z --verify-tag --title "vX.Y.Z — <short title>" --notes-file <file> --latest=false`.
    Pass `--latest` only on the newest one.
 6. **Watch CI:** `gh run list --branch main --limit 1`, then `gh run watch`.
 7. Delete the merged local branch and tell the user what shipped, plus
@@ -29,10 +29,21 @@ this conversation. Approval for an earlier push doesn't carry over.
 
 ## Release notes
 
-Written for the operator reading them later, not for developers. Open with
-one line saying what changed for users and whether there are migrations
-("No migrations." or "One migration: …"). Then short bullets in plain words:
-what a student or owner now sees, and why. Describe the state at that commit.
+Written for the operator reading them later, not for developers.
+
+**Title:** about five words after the version, like "v3.46.0 — Name-only
+courses, delete your uploads". Not the commit subject, which is longer.
+
+**Notes:** short. The title already says what changed, so don't repeat it.
+
+- At most three bullets, about ten words each, in plain words: what a
+  student, owner or operator now sees. A small fix can be one sentence
+  instead.
+- End with one line: "No migrations." or "One migration: …", plus anything
+  to set or run before or after deploying (env keys, commands). Never drop
+  those.
+- No headings, no bold, no implementation detail. Describe the state at that
+  commit.
 
 ## If git has no identity
 
