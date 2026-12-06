@@ -9,66 +9,42 @@ Papers**.
 
 **Workspaces (multi-tenant).** `/start` lets anyone create or open a
 *workspace* (a "board" in the UI) — an isolated board with its own courses
-and owner secret. Workspaces never see each other. Creating one
-yields a one-time **owner link** (the only credential), the same capability-URL
-idea as the per-file delete token.
+and owner secret. Workspaces never see each other. Creating one yields a
+one-time **owner link** (the only credential), the same capability-URL idea as
+the per-file delete token.
 
 Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
 
 ## Features
 
-- **Anonymous upload** — pick a section, give it a name if you like, attach
-  one or several files at once. PDF / Word / PowerPoint / image, up to 25 MB
-  each. Files that would exceed the workspace cap are skipped while the rest
-  save. Identical files already on the board (matched by content hash) are
-  skipped as duplicates. Every JPEG is re-saved in the browser before upload,
-  scaled to about 4 megapixels if larger: a 3–6 MB phone photo becomes well
-  under 1 MB, and its EXIF, GPS location included, is dropped. Screenshots
-  (PNG) and documents go up untouched.
-- **Uploader delete** — every upload gets a secret per-file token. The receipt
-  offers "Undo upload", which removes the whole batch. The uploader's browser
-  also keeps those tokens in an encrypted, httpOnly cookie for 30 days, so
-  "Delete this file" stays in that file's menu on the same browser. Holding
-  the token is the only credential.
-- **Owner mode** — visit `/<workspace>?owner=SECRET` to unlock owner controls
-  for the session; "Exit owner mode on this device" in Board settings leaves
-  it. The secret is per-workspace, stored only as a bcrypt hash, and shown
-  once at creation. Board settings can also reset the owner link, which signs
-  out every other browser.
-- **Owner-only uploads** — "Anyone with the link can add files" in Board
-  settings is on by default. Off, the server refuses uploads from anyone but
-  the owner; reading is never locked. (Older workspaces may still carry an
-  upload passphrase; new ones can't set one.)
+- **Anonymous upload** — pick a section, optionally give the file a title, and
+  attach one or several files at once (PDF, Word, PowerPoint, or PNG/JPG, up to
+  25 MB each). Files that would exceed the board's storage cap or match an
+  existing content hash on the board are skipped. JPEGs are resized in the
+  browser to ~4 MP and re-saved to strip EXIF metadata (including GPS location);
+  PNGs and documents upload untouched.
+- **Uploader delete** — every upload receives a private delete capability so
+  uploaders can undo a batch right away or delete their own files from the
+  same browser for 30 days.
+- **Owner mode** — visit `/<workspace>?owner=SECRET` (or paste the secret on
+  the board) to manage courses, pin or reorder files, lock uploads to the
+  owner only, or rotate the owner link.
+- **Anonymous download & preview** — files are grouped by section and
+  addressed by random download tokens. PDFs and images preview inline; other
+  types download. Whole sections can also be downloaded as a single streamed
+  ZIP.
+- **Live search & sort** — multi-word, separator-tolerant search over titles
+  and filenames, with Newest, Oldest, A–Z, and owner-arranged board order.
+- **QR code & classroom poster** — every board has a downloadable PNG QR code
+  and a printable A4 poster (`/<workspace>/poster`) for walls and handouts.
 - **Optional Telegram notifications** — set `TELEGRAM_BOT_TOKEN` and
-  `TELEGRAM_CHAT_ID` to post a notice for each upload batch. Outbound only,
-  sent after the response and failure-swallowed. Empty = disabled.
-- **Reporting & operator moderation** — every file has a Report button; reports
-  surface on an operator dashboard at `/operator` (gated by `OPERATOR_SECRET`),
-  grouped by course with copyright and inappropriate reports first. The
-  operator can **Dismiss** false reports (one file or a whole group, undoable
-  for a few minutes) or **Remove** a file, either blocklisting its content
-  hash or leaving it free to re-upload. Boards can be **archived** (closed to
-  everyone, nothing deleted, back in one click) or deleted, which asks for
-  `OPERATOR_SECRET` again because nothing can undo it.
-- **Anonymous download** — files grouped by section with file-type icons,
-  addressed by an unguessable per-file token (not a sequential id).
-- **Download a whole section** — one streamed zip per section (Notes / Slides /
-  Past Papers), the exam-week "give me all the past papers" case.
-- **In-browser preview** — click a file's title to open PDFs and images inline
-  (`?view=1`); other types download. Gated to safe types so uploads can't be
-  served inline as an XSS vector.
-- **QR code** — every board link has a scannable QR with a downloadable PNG for
-  slides and handouts.
-- **Live search + sort** — multi-word, separator-tolerant search over title and
-  filename (so "past paper" finds `past_papers_2023.pdf`); sort Newest / Oldest
-  / A–Z, or Board order once the owner has arranged a course.
-- **Long courses stay short** — jump buttons (Notes 59 · Slides 8 · Past
-  papers 24) under the search box, and long sections fold to their newest rows
-  with a "Show all" (5 on phones, 15 on desktop).
-- **Storage meter** — owners see how much of the workspace cap is used before
-  uploads start bouncing.
-- Dark mode, mobile-optimised, and accessible (WCAG AA contrast, `aria` on
-  form errors).
+  `TELEGRAM_CHAT_ID` to post upload, report, and suggestion alerts after the
+  response.
+- **Reporting & operator moderation** — any visitor can report a file; reports
+  surface on `/operator` (gated by `OPERATOR_SECRET`), where the operator can
+  dismiss false alarms (undoable briefly), remove and hash-blocklist files, or
+  archive/delete boards.
+- Dark mode and mobile-first layout.
 
 ## Requirements
 
@@ -93,105 +69,86 @@ npm run build                # or `npm run dev` for hot reload
 php artisan serve
 ```
 
+Run the test suite with:
+
+```bash
+php artisan test --compact
+```
+
 ## Workspaces & courses
 
-The site root (`/`) explains SlipNote; `/start` is the workspace landing:
-**create** a workspace (save the one-time owner link) or **open** an existing
-one by its link. Create and manage courses in **owner mode**
-(`/<workspace>?owner=SECRET`): add a course by name (a code like `PHYS 101` is
-optional), edit it (the slug stays fixed so shared `/c/<slug>` links keep
-working), reorder courses and files, pin, rename or move files, and
-bulk-delete. Course codes (the name, when there is no code) are unique
-*within* a workspace, ignoring case.
-`/start` also lists the last twenty boards opened as owner on this device,
-from a cookie of slugs, so a teacher with a board per class finds them all.
+The site root (`/`) explains SlipNote; `/start` is the workspace landing to
+create a board or open one by link (and lists the last 20 boards owned on this
+device).
 
-A workspace with no files that nobody has opened for 30 days is removed by
-`boards:prune-abandoned` (daily on the scheduler, and also once a day when
-the site is used). Owners with a recovery email are warned a week before. A
-workspace with files is never removed automatically.
+In **owner mode**, you can add courses (each with a required course code such
+as `PHYS 101` and title, unique by code within the board ignoring case), edit
+them (keeping `/c/<slug>` links stable), reorder courses and files, pin,
+rename or move files, and bulk-delete.
+
+Empty boards that nobody opens for 30 days are pruned automatically (owners
+with a recovery email are warned 7 days ahead). Boards with files are never
+removed automatically.
 
 ### Owner recovery (opt-in)
 
-Lose the owner link and the board is unrecoverable — unless the owner set a
-**recovery email** (encrypted at rest, owner-mode only). Visit
-`/<workspace>/recover`, enter that email, and a signed, single-use restore link
-(valid for an hour) is emailed to the stored address. Opening it asks first;
-pressing "Get my new owner link" rotates the owner secret, retires the old
-link, and shows the new one once. Until then nothing changes, so a mail
-scanner or link preview that opens the link can't take the board, and knowing
-someone's recovery address is not enough to revoke their access. The link
-is always built on `APP_URL`, never the request's Host header. Responses are identical whether the email matches or
-not (no enumeration), rate-limited, and the feature is hidden when the mail
-driver is `log` or `array`.
+Lose the owner link and the board cannot be managed — unless the owner saved a
+**recovery email** (encrypted at rest, owner-mode only). Visiting
+`/<workspace>/recover` sends a signed, single-use restore link valid for one
+hour. Opening it asks for confirmation first; clicking "Get my new owner link"
+rotates the owner secret, invalidates the old link, and shows the new one once.
+Until confirmed, nothing changes, so mail scanners or link previews cannot
+take over the board. Responses are identical whether the email matches or not,
+rate-limited, and hidden when `MAIL_MAILER` is `log` or `array`.
 
 ## Security
 
-- **Owner secret** stored only as a bcrypt hash; checks are timing-safe via
-  `Hash::check`. Both ways of presenting it — the unlock form and a
-  `?owner=` link — share one rate limit per client and board, so a wrong
-  guess costs the same whichever door it comes through, and nobody who
-  merely knows a board's address can lock its owner out. Recovery rotates
-  the secret only when the mailed restore link is confirmed.
-- **Two tokens per file.** The public download address (`download_token`) and
-  the uploader's private delete capability (`manage_token`) are separate
-  columns. The page hands every visitor the former and never the latter; the
-  uploader's own browser holds its tokens only in an encrypted, httpOnly
-  cookie.
-- **Recovery email encrypted at rest**; recovery responses don't reveal whether
-  an email matched (no enumeration).
-- **HTTP security headers** via `SecureHeaders` middleware: `nosniff`,
-  `SAMEORIGIN`, `Referrer-Policy`, restrictive `Permissions-Policy`. Production
-  also adds HSTS and a locked-down CSP (`default-src 'self'`, scripts by
-  per-request nonce, fonts self-hosted) — omitted in dev where Vite and plain
-  `http://` would break under them.
-- **Workspace isolation** enforced at the query layer by the `WorkspaceScope`
-  global scope; `workspace_id` is never mass-assignable. Per-workspace session
-  keys (`ws_owner_{id}`, `ws_upload_ok_{id}`) so unlocking one never leaks into
-  another.
-- **Operator kill-switch** gated by `OPERATOR_SECRET`: timing-safe, rate-limited,
-  session-held (never in a URL); `/operator` 404s when unset.
-- **Abuse throttling** — per-IP limits on uploads, workspace creation, abuse
-  reports, section ZIPs and operator login; a fail-closed host-disk check; and
-  a content-hash blocklist refusing re-upload of operator-removed files.
-  Per-IP means the IP the app believes, so **set `TRUSTED_PROXIES`** to the
-  proxy actually in front: behind Dokploy's Traefik that is its Docker network
-  (`10.0.0.0/8,172.16.0.0/12,192.168.0.0/16`), plus `CLIENT_IP_HEADER=CF-Connecting-IP`
-  when Cloudflare sits in front of that; `127.0.0.1` for a local reverse proxy.
-  Left empty, `X-Forwarded-For` is ignored and every client behind a proxy
-  shares the proxy's address; set to `*` — never do this — any client could
-  pick its own.
-- **Upload hardening** — files are validated by real content type (`mimetypes`,
-  via magic bytes) as well as extension, so a renamed executable is rejected;
-  client filenames are sanitised before storage (no control chars / header
-  injection); and per-workspace byte and file-count caps bound abuse. Files are
-  **not** virus-scanned — treat downloads as untrusted (see the Terms page).
+- **Owner secret** — stored only as a bcrypt hash and verified in constant
+  time. The unlock form and `?owner=` query parameter share one per-client,
+  per-board rate limit so guessing cannot lock out the real owner.
+- **Separate file tokens** — each file has a public `download_token` and a
+  private `manage_token`. Visitors never receive `manage_token`; an uploader's
+  browser holds its own tokens only in an encrypted, `httpOnly` cookie.
+- **Recovery email** — encrypted at rest with `APP_KEY`; restore links are
+  always built from `APP_URL`, never the request's `Host` header.
+- **HTTP security headers** — sets `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, and a restrictive
+  `Permissions-Policy`. In production, adds HSTS and a strict CSP (`default-src
+  'self'`, per-request script nonces, self-hosted fonts).
+- **Workspace isolation** — course queries are globally scoped to the resolved
+  workspace, `workspace_id` is never mass-assignable, and owner/unlock session
+  keys are isolated per workspace.
+- **Operator dashboard** — gated by `OPERATOR_SECRET` with timing-safe
+  comparison, rate limiting, and session storage (never in URLs); `/operator`
+  returns `404` when unset.
+- **Abuse throttling & upload hardening** — per-client rate limits on uploads,
+  board creation, reports, section ZIPs, and logins; fail-closed free-disk
+  check; content-hash blocklist for operator-removed files; extension +
+  magic-byte MIME validation; and filename sanitisation. Uploaded files are
+  **not** virus-scanned — treat downloads as untrusted (see Terms).
 
-**Keep `APP_KEY` safe and never just replace it.** Recovery emails are
-encrypted with it: a new key without the old one makes every saved recovery
-email unreadable (and signs everyone out). To rotate, put the old key in
-`APP_PREVIOUS_KEYS` (comma-separated) alongside the new `APP_KEY`.
+## Production
 
-**Back up two things together:** the SQLite file (`database/`) and the uploads
-(`storage/app/private`). Neither is useful without the other. A deploy that brings
-migrations first copies the database to a `backups` folder beside it
-(`php artisan db:snapshot`, newest 10 kept) and aborts the start if the copy
-or a migration fails, so the previous container keeps serving. That copy sits
-on the same disk: it saves you from a bad migration, not a lost server. Copy
-both somewhere else as well.
-
-The operator dashboard flags the commonest misconfigurations (mail off,
-Telegram off, an untrusted proxy, debug on in production) under "Fix in .env".
-
-For production: set `APP_DEBUG=false`, `SESSION_ENCRYPT=true`,
-`SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES`, and serve over HTTPS. The
-owner link is redeemed by a `?owner=` GET that immediately redirects to the
-clean URL, so the secret appears in exactly one request — but that request
-does reach the web server's access log. If you keep those logs, strip or
-hash the query string for lines containing `owner=`. Note that
-`SESSION_SECURE_COOKIE=true` **requires** HTTPS — over plain `http://` the
-session cookie is dropped and every POST fails with a 419 (leave it unset in
-local dev on http).
+- **Trusted proxies:** Set `TRUSTED_PROXIES` to the proxy actually in front
+  (e.g. `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16` behind Dokploy's Traefik,
+  plus `CLIENT_IP_HEADER=CF-Connecting-IP` behind Cloudflare; `127.0.0.1` for
+  a local reverse proxy). Never set `*`, or clients can spoof `X-Forwarded-For`
+  and bypass rate limits.
+- **Keep `APP_KEY` safe:** Recovery emails are encrypted with it. To rotate,
+  move the old key into `APP_PREVIOUS_KEYS` (comma-separated) alongside the
+  new `APP_KEY`.
+- **Back up database and uploads together:** Both `database/` (SQLite) and
+  `storage/app/private` are needed together. Container startups that bring
+  migrations run `php artisan db:snapshot` (keeping the newest 10 copies) and
+  abort if the copy or migration fails, though off-site backups are still
+  essential.
+- **Required flags:** Set `APP_DEBUG=false`, `SESSION_ENCRYPT=true`,
+  `SESSION_SECURE_COOKIE=true`, and serve over HTTPS (`SESSION_SECURE_COOKIE`
+  breaks POSTs with 419 on plain `http://`). The operator dashboard flags common
+  misconfigurations under "Fix in .env".
+- **Access logs:** `?owner=` redirects immediately to a clean URL, but that
+  single GET request still reaches web-server access logs. If you retain
+  access logs, strip or redact `owner=` query strings.
 
 ## License
 
