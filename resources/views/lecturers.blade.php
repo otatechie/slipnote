@@ -15,15 +15,15 @@
 
     <ul class="space-y-2 text-[15px] text-ink">
         <li class="flex gap-2.5">
-            <svg aria-hidden="true" class="mt-1 size-4 shrink-0 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+            <svg aria-hidden="true" class="mt-0.5 size-[18px] shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg>
             <span><strong class="font-semibold">Invisible to search engines</strong>, every board and every file</span>
         </li>
         <li class="flex gap-2.5">
-            <svg aria-hidden="true" class="mt-1 size-4 shrink-0 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
-            <span><strong class="font-semibold">Reached only by the class's link</strong>, with no directory to browse</span>
+            <svg aria-hidden="true" class="mt-0.5 size-[18px] shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg>
+            <span><strong class="font-semibold">Reached only by the class’s link</strong>, with no directory to browse</span>
         </li>
         <li class="flex gap-2.5">
-            <svg aria-hidden="true" class="mt-1 size-4 shrink-0 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+            <svg aria-hidden="true" class="mt-0.5 size-[18px] shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg>
             <span><strong class="font-semibold">No paywall</strong>, and no rewards for uploading</span>
         </li>
     </ul>

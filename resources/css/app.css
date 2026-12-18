@@ -6,36 +6,25 @@
 @source '../**/*.js';
 @source '../**/*.vue';
 
+/* Allo 1.2.5 by Josh Puckett, SIL Open Font License 1.1 (resources/fonts/Allo-OFL.txt).
+   Two weights only: font-medium falls back to Regular and font-bold to SemiBold, which
+   look the same at our sizes and halve what a phone downloads. */
 @font-face {
-    font-family: 'Open Runde';
+    font-family: 'Allo';
     font-style: normal;
     font-weight: 400;
     font-display: swap;
-    src: url('../fonts/OpenRunde-Regular.woff2') format('woff2');
+    src: url('../fonts/Allo-Regular.woff2') format('woff2');
 }
 @font-face {
-    font-family: 'Open Runde';
-    font-style: normal;
-    font-weight: 500;
-    font-display: swap;
-    src: url('../fonts/OpenRunde-Medium.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Open Runde';
+    font-family: 'Allo';
     font-style: normal;
     font-weight: 600;
     font-display: swap;
-    src: url('../fonts/OpenRunde-Semibold.woff2') format('woff2');
-}
-@font-face {
-    font-family: 'Open Runde';
-    font-style: normal;
-    font-weight: 700;
-    font-display: swap;
-    src: url('../fonts/OpenRunde-Bold.woff2') format('woff2');
+    src: url('../fonts/Allo-SemiBold.woff2') format('woff2');
 }
 @theme {
-    --font-sans: 'Open Runde', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Allo', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
     --color-base: #f3f5fa;       /* page background — cool off-white with a faint blue cast to sit

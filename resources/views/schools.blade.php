@@ -2,7 +2,7 @@
 @php
     $field = 'block min-h-11 w-full rounded-xl border border-sky bg-surface px-3.5 text-[15px] text-ink shadow-inner placeholder:text-muted/70';
     $label = 'mb-1.5 block text-[13px] font-semibold text-ink';
-    $tick = '<svg aria-hidden="true" class="mt-1 size-4 shrink-0 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>';
+    $tick = '<svg aria-hidden="true" class="mt-0.5 size-[18px] shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg>';
 @endphp
 <div class="op mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-8 sm:px-5 sm:pt-10">
     <header class="mb-6">
