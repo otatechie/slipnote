@@ -3,6 +3,7 @@
 use App\Http\Middleware\CaptureReferral;
 use App\Http\Middleware\ClientIpFromHeader;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NegotiatesMarkdown;
 use App\Http\Middleware\ResolveWorkspace;
 use App\Http\Middleware\SecureHeaders;
 use App\Http\Middleware\TallyArrival;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // First, so sessions and rate limits all see the visitor's address.
         $middleware->prepend(ClientIpFromHeader::class);
         $middleware->append(SecureHeaders::class);
+        $middleware->append(NegotiatesMarkdown::class);
         $middleware->web(append: [
             HandleInertiaRequests::class,
             CaptureReferral::class,

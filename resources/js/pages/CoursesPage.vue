@@ -209,6 +209,24 @@ function submitCourse() {
     }
 }
 
+// A course with files needs its name typed, as the board does; an empty one only a tap.
+const confirmingCourseDelete = ref(false)
+const courseDeleteForm = useForm({ confirmName: '' })
+const courseDeleteNameMatches = computed(() => !editing.value
+    || editing.value.materials_count === 0
+    || courseDeleteForm.confirmName.trim().toLowerCase() === editing.value.code.trim().toLowerCase())
+watch(confirmingCourseDelete, (open) => { if (!open) { courseDeleteForm.reset(); courseDeleteForm.clearErrors() } })
+function deleteCourse() {
+    if (!editing.value || !courseDeleteNameMatches.value) return
+    courseDeleteForm.delete('/' + props.workspace.slug + '/c/' + editing.value.slug, {
+        onSuccess: () => {
+            confirmingCourseDelete.value = false
+            sheet.value = false
+            editing.value = null
+        },
+    })
+}
+
 const settingsOpen = ref(
     !!page.props.flash?.recoverySaved
     || !!page.props.flash?.nameSaved
@@ -262,6 +280,7 @@ watch(unlockOpen, (v) => {
 })
 
 function onEscape() {
+    if (confirmingCourseDelete.value) { confirmingCourseDelete.value = false; return }
     if (confirmingDelete.value) { confirmingDelete.value = false; return }
     if (confirmingReset.value) { confirmingReset.value = false; return }
     if (confirmingExit.value) { confirmingExit.value = false; return }
@@ -771,6 +790,17 @@ function persistOrder() {
                                 {{ editing ? 'Save changes' : 'Create course' }}
                             </button>
                         </form>
+                        <section v-if="editing" class="mt-auto border-t border-sky pt-6">
+                            <h3 class="text-[14px] font-semibold text-ink">Delete course</h3>
+                            <p class="mt-1 text-[12px] text-muted">
+                                <template v-if="editing.materials_count > 0">Removes it and {{ editing.materials_count === 1 ? 'its file' : `its ${editing.materials_count} files` }}, for everyone. This can’t be undone.</template>
+                                <template v-else>Removes it for everyone. It has no files.</template>
+                            </p>
+                            <button type="button" @click="confirmingCourseDelete = true"
+                                class="op-press mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full border border-danger/40 px-4 text-[13px] font-semibold text-danger transition hover:bg-danger/10 sm:min-h-9">
+                                Delete course
+                            </button>
+                        </section>
                     </div>
                 </div>
 
@@ -961,6 +991,40 @@ function persistOrder() {
                             <button type="submit" :disabled="!deleteNameMatches || deleteForm.processing"
                                     class="op-press btn-danger inline-flex min-h-11 cursor-pointer items-center rounded-full px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50">
                                 Delete board
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div v-if="confirmingCourseDelete && editing" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+                 role="dialog" aria-modal="true" aria-labelledby="courseDeleteTitle" aria-describedby="courseDeleteDesc">
+                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingCourseDelete = false"></div>
+                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                    <div aria-hidden="true" class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
+                    <h2 id="courseDeleteTitle" class="text-[15px] font-semibold text-ink">Delete “{{ editing.code }}”?</h2>
+                    <p id="courseDeleteDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
+                        <template v-if="editing.materials_count > 0">{{ editing.materials_count === 1 ? 'Its file goes' : `Its ${editing.materials_count} files go` }} for good, for everyone with the link. This can’t be undone.</template>
+                        <template v-else>It has no files. Anyone who opens its link will find it gone.</template>
+                    </p>
+                    <form @submit.prevent="deleteCourse" class="mt-4">
+                        <template v-if="editing.materials_count > 0">
+                            <label for="courseDeleteName" class="mb-1.5 block text-[13px] font-semibold text-ink">
+                                Type <span class="select-all font-bold">{{ editing.code }}</span> to confirm
+                            </label>
+                            <input id="courseDeleteName" v-model="courseDeleteForm.confirmName" type="text" data-autofocus
+                                autocomplete="off" autocapitalize="off" spellcheck="false"
+                                :aria-invalid="courseDeleteForm.errors.confirmCourse ? 'true' : undefined"
+                                :aria-describedby="courseDeleteForm.errors.confirmCourse ? 'courseDeleteError' : undefined"
+                                class="w-full min-w-0 rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner">
+                            <span v-if="courseDeleteForm.errors.confirmCourse" id="courseDeleteError" role="alert" class="mt-2 block text-[12px] text-danger">{{ courseDeleteForm.errors.confirmCourse }}</span>
+                        </template>
+                        <div class="mt-5 flex items-center justify-end gap-2">
+                            <button type="button" @click="confirmingCourseDelete = false"
+                                    class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-semibold text-muted transition hover:bg-sky/30 hover:text-ink">Cancel</button>
+                            <button type="submit" :disabled="!courseDeleteNameMatches || courseDeleteForm.processing"
+                                    class="op-press btn-danger inline-flex min-h-11 cursor-pointer items-center rounded-full px-5 text-[14px] font-semibold disabled:cursor-not-allowed disabled:opacity-50">
+                                Delete course
                             </button>
                         </div>
                     </form>

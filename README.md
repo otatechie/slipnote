@@ -44,6 +44,12 @@ Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
   surface on `/operator` (gated by `OPERATOR_SECRET`), where the operator can
   dismiss false alarms (undoable briefly), remove and hash-blocklist files, or
   archive/delete boards.
+- **Readable by agents** — the public pages, and any board or course an agent
+  is given the link to, answer `Accept: text/markdown` with Markdown: a board
+  lists its courses, a course its files with download links, never anything
+  only the owner holds. `/llms.txt` describes the site; `robots.txt` keeps
+  crawlers to the public pages, shuts AI training crawlers out entirely, and
+  declares `ai-train=no` as a content signal.
 - Dark mode and mobile-first layout.
 
 ## Requirements
@@ -83,8 +89,9 @@ device).
 
 In **owner mode**, you can add courses (each with a required course code such
 as `PHYS 101` and title, unique by code within the board ignoring case), edit
-them (keeping `/c/<slug>` links stable), reorder courses and files, pin,
-rename or move files, and bulk-delete.
+them (keeping `/c/<slug>` links stable), delete a course with its files
+(typing its name first if it has any), reorder courses and files, pin, rename
+or move files, and bulk-delete.
 
 Empty boards that nobody opens for 30 days are pruned automatically (owners
 with a recovery email are warned 7 days ahead). Boards with files are never

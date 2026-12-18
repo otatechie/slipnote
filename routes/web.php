@@ -129,6 +129,7 @@ Route::middleware('workspace')->group(function () {
     Route::post('/{workspace}/courses', [CoursesController::class, 'store'])->name('courses.store');
     Route::post('/{workspace}/courses/reorder', [CoursesController::class, 'reorder'])->name('courses.reorder');
     Route::put('/{workspace}/c/{slug}', [CoursesController::class, 'update'])->name('courses.update');
+    Route::delete('/{workspace}/c/{slug}', [CoursesController::class, 'destroyCourse'])->name('course.destroy');
     Route::post('/{workspace}/unlock', [CoursesController::class, 'unlock'])->name('courses.unlock');
     Route::post('/{workspace}/lock', [CourseController::class, 'exitOwner'])->name('courses.lock');
     Route::post('/{workspace}/recovery-email', [CoursesController::class, 'saveRecoveryEmail'])->name('courses.recovery-email');

@@ -1,0 +1,28 @@
+# SlipNote
+
+> A free board where a class keeps its course files: notes, slides and past papers, sorted by course. There are no accounts. Anyone with a board's link can open it, download its files and add their own. Boards are private by link and kept out of search engines.
+
+A class rep, teacher or lecturer makes a board, adds a course for each subject, and posts the board's link in the class group chat. Whoever made the board holds a separate owner link to manage it.
+
+## Pages
+
+- [Home](https://slipnote.co/): what SlipNote is, how it works, and common questions
+- [For lecturers](https://slipnote.co/lecturers): how course material is handled, and how to have it removed
+- [For schools](https://slipnote.co/schools): boards for every class in a school
+- [Privacy](https://slipnote.co/privacy): what SlipNote stores and for how long
+- [Terms](https://slipnote.co/terms)
+- [Make a board](https://slipnote.co/start)
+- [An example board](https://slipnote.co/demo)
+
+Each page above answers a request sent with `Accept: text/markdown` in Markdown.
+
+## Reading a board
+
+Only someone given a board's link can find it: there is no directory of boards, and board addresses can't be guessed. Don't try to.
+
+With a link, request it with `Accept: text/markdown`:
+
+- A board (`https://slipnote.co/{board}`) lists its courses, each with its link and number of files.
+- A course (`https://slipnote.co/{board}/c/{course}`) lists its files under Notes, Slides and Past papers, each with a direct download link, its type, size and the date it was added, and a link to download each section as one zip.
+
+Files are added by the class and aren't checked for viruses.

@@ -1,13 +1,31 @@
 # Workspaces are private-by-link by design — the URL is the credential.
 # Allow only the public landing; everything else is per-workspace and
 # kept out of search engines.
+# Content signals (contentsignals.org): search and AI answers may use the
+# public pages; nothing here may be used to train AI models.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /$
 Allow: /privacy$
 Allow: /terms$
 Allow: /lecturers$
+Allow: /llms.txt$
 Allow: /og.png$
 Allow: /sitemap.xml$
+Disallow: /
+
+# Crawlers that gather pages to train AI models: none of the site, public
+# pages included. A crawler follows only the group that names it, so these
+# skip the rules above. AI search crawlers and the fetchers that read a page
+# a person asked about fall under * and see the public pages only.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: Amazonbot
+User-agent: Meta-ExternalAgent
 Disallow: /
 
 Sitemap: https://slipnote.co/sitemap.xml

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
+use App\Support\BoardMarkdown;
 use App\Support\LastSeen;
+use App\Support\Markdown;
 use App\Support\RecentWorkspaces;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -51,6 +53,10 @@ class CoursesController extends Controller
             'active' => $query->orderByRaw('COALESCE(materials_max_created_at, courses.created_at) desc'),
             default => $query->orderBy('position'),
         };
+
+        if (Markdown::wanted($request)) {
+            return Markdown::response(BoardMarkdown::board($workspace, $query->get()));
+        }
 
         $used = $workspace->storageBytes();
         $cap = (int) config('noteshare.workspace_storage_bytes');
@@ -293,6 +299,34 @@ class CoursesController extends Controller
         return redirect()
             ->route('courses.index', ['workspace' => $workspace->slug])
             ->with('created', "\u{201C}{$course->code}\u{201D} updated.");
+    }
+
+    /**
+     * A course and every file in it, for a class that dropped it or a new
+     * semester on the same board. With files on it the owner types its name
+     * first, as for the whole board; an empty one, often a typo, just goes.
+     */
+    public function destroyCourse(Request $request, string $workspaceSlug, string $slug)
+    {
+        $workspace = $this->workspace();
+        abort_unless($this->isOwner(), 403);
+
+        // WorkspaceScope constrains this to the current workspace.
+        $course = Course::where('slug', $slug)->firstOrFail();
+
+        if ($course->materials()->exists()) {
+            $typed = Str::lower(trim((string) $request->input('confirmName', '')));
+            if ($typed !== Str::lower(trim($course->code))) {
+                return back()->withErrors(['confirmCourse' => "That doesn’t match. Type “{$course->code}” to delete the course."]);
+            }
+        }
+
+        $code = $course->code;
+        $course->purge();
+
+        return redirect()
+            ->route('courses.index', ['workspace' => $workspace->slug])
+            ->with('created', "“{$code}” deleted.");
     }
 
     /**

@@ -6,8 +6,10 @@ use App\Models\BlockedUpload;
 use App\Models\Course;
 use App\Models\Material;
 use App\Services\TelegramNotifier;
+use App\Support\BoardMarkdown;
 use App\Support\ClientKey;
 use App\Support\LastSeen;
+use App\Support\Markdown;
 use App\Support\MyUploads;
 use App\Support\RecentWorkspaces;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -65,6 +67,10 @@ class CourseController extends Controller
             'board' => $query->orderByRaw('position IS NOT NULL')->orderBy('position')->latest(),
             default => $query->latest(),
         };
+
+        if (Markdown::wanted($request)) {
+            return Markdown::response(BoardMarkdown::course($workspace, $course, $query->get()));
+        }
 
         $sectionCounts = $course->materials()
             ->selectRaw('section, count(*) as total')
