@@ -114,6 +114,7 @@ Route::post('/operator/material/{material}/remove', [OperatorController::class, 
 Route::post('/operator/material/{material}/dismiss', [OperatorController::class, 'dismiss'])->name('operator.dismiss');
 Route::post('/operator/reports/dismiss', [OperatorController::class, 'dismissMany'])->name('operator.dismiss-many');
 Route::post('/operator/undo', [OperatorController::class, 'undo'])->name('operator.undo');
+Route::post('/operator/undo/close', [OperatorController::class, 'closeUndo'])->name('operator.undo.close');
 Route::post('/operator/suggestions/{suggestion}/delete', [OperatorController::class, 'deleteSuggestion'])->name('operator.suggestions.delete');
 Route::post('/operator/boards/{board}/note', [OperatorController::class, 'saveNote'])->name('operator.boards.note');
 Route::post('/operator/boards/{board}/archive', [OperatorController::class, 'archiveBoard'])->name('operator.boards.archive');

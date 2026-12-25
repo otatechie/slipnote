@@ -166,7 +166,8 @@ class OperatorController extends Controller
             'showEmpty' => $showEmpty,
             'boardSorts' => self::BOARD_SORTS,
             'tab' => $this->tab($request),
-            'undo' => $undo,
+            // Only where the change was made; the other tabs have nothing to do with it.
+            'undo' => $undo !== null && self::undoTab($undo) === $this->tab($request) ? $undo : null,
             'ambassadors' => $ambassadors = Ambassador::query()->orderBy('name')->get(),
             'ambassadorRows' => $this->ambassadorRows($ambassadors),
             'visitors' => $this->tab($request) === 'visitors' ? $this->visitorStats() : null,
@@ -675,7 +676,7 @@ class OperatorController extends Controller
         $this->commitUndo();
         $this->stashUndo([
             'action' => 'suggestion',
-            'label' => Str::limit($suggestion->message, 30),
+            'label' => Str::limit(($suggestion->schoolEnquiry()['school'] ?? '') ?: $suggestion->message, 30),
             'suggestion' => $suggestion->getAttributes(),
         ]);
 
@@ -709,7 +710,24 @@ class OperatorController extends Controller
 
         session()->forget(self::UNDO_SESSION);
 
-        return $this->dashboardRedirect($request, $undo['action'] === 'suggestion' ? 'suggestions' : null)->with('done', 'Undone.');
+        return $this->dashboardRedirect($request, self::undoTab($undo))->with('done', 'Undone.');
+    }
+
+    /** The ✕ on the Undo bar: the change stands, so the bar and any kept copy can go. */
+    public function closeUndo(Request $request)
+    {
+        abort_unless($this->enabled() && $this->authed(), 403);
+
+        $undo = $this->activeUndo();
+        $this->commitUndo();
+
+        return $this->dashboardRedirect($request, $undo !== null ? self::undoTab($undo) : null);
+    }
+
+    /** @param  array<string, mixed>  $undo */
+    private static function undoTab(array $undo): string
+    {
+        return $undo['action'] === 'suggestion' ? 'suggestions' : 'reported';
     }
 
     private function snapshotReports(Material $material): array

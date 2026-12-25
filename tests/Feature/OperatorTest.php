@@ -648,6 +648,30 @@ class OperatorTest extends TestCase
         $this->assertSame(1, Material::count());
     }
 
+    public function test_the_undo_bar_stays_on_its_own_tab_until_closed(): void
+    {
+        $path = $this->material->stored_path;
+        Storage::disk('local')->put($path, 'pdf');
+        $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])->post(route('operator.remove', $this->material->id));
+        $this->get(route('operator.dashboard'))->assertSee('File removed');
+
+        // A refresh keeps it; another tab never had it.
+        $this->get(route('operator.dashboard'))->assertSee('You can still undo the last action.');
+        $this->get(route('operator.dashboard', ['tab' => 'boards']))->assertOk()->assertDontSee('Undo “');
+        $this->assertCount(1, Storage::disk('local')->files('operator-undo'));
+
+        // Closed: the file stays removed, and the copy kept for Undo goes too.
+        $this->post(route('operator.undo.close'))->assertRedirect(route('operator.dashboard'));
+        $this->get(route('operator.dashboard'))->assertDontSee('Undo “')->assertDontSee('You can still undo');
+        $this->assertSame(0, Material::count());
+        $this->assertCount(0, Storage::disk('local')->files('operator-undo'));
+    }
+
+    public function test_closing_the_undo_bar_needs_the_operator_session(): void
+    {
+        $this->post(route('operator.undo.close'))->assertForbidden();
+    }
+
     public function test_dismiss_can_be_undone(): void
     {
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])

@@ -18,12 +18,21 @@
         <div class="op-toast mb-5 text-sm font-medium text-ink">
             <p>{{ session('done') ?? 'You can still undo the last action.' }}</p>
             @if ($undo)
+                <div class="flex items-center justify-between gap-1 max-sm:w-full">
                 <form method="POST" action="{{ route('operator.undo') }}">
                     @csrf
                     <button type="submit" class="op-press inline-flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-neon sm:min-h-0">
                         Undo{{ ! empty($undo['label']) ? ' “'.$undo['label'].'”' : '' }}
                     </button>
                 </form>
+                <form method="POST" action="{{ route('operator.undo.close') }}" class="-my-2 -mr-2">
+                    @csrf
+                    <button type="submit" aria-label="Close and keep the change" title="Close and keep the change"
+                            class="op-press flex size-11 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-sky/40 hover:text-ink sm:size-8">
+                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
+                    </button>
+                </form>
+                </div>
             @endif
         </div>
     @endif

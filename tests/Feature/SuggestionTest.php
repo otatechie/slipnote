@@ -149,6 +149,17 @@ class SuggestionTest extends TestCase
         $this->assertStringContainsString('href="'.route('courses.index', ['workspace' => $a->slug]).'"', $html);
     }
 
+    public function test_undo_names_a_deleted_school_enquiry_by_its_school(): void
+    {
+        config(['noteshare.operator_secret' => 'op-secret']);
+        $s = Suggestion::create(['message' => "School: Hilltop Academy\nFrom: Head\n\nHello", 'page' => '/schools']);
+
+        $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])->post(route('operator.suggestions.delete', $s->id));
+
+        $this->get(route('operator.dashboard', ['tab' => 'suggestions']))
+            ->assertSee('Undo “Hilltop Academy”')->assertDontSee('School: Hilltop');
+    }
+
     public function test_a_deleted_suggestion_can_be_undone(): void
     {
         config(['noteshare.operator_secret' => 'op-secret']);
