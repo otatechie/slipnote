@@ -1,6 +1,6 @@
 Hi,
 
-Your SlipNote board has no files, and nobody has opened it for a few weeks:
+Your SlipNote board has no files, and nobody has opened it for a while:
 
   {{ $workspaceName }}
 

@@ -30,7 +30,7 @@ class TelegramTest extends Command
                 ->timeout(5)
                 ->post("https://api.telegram.org/bot{$token}/sendMessage", [
                     'chat_id' => $chatId,
-                    'text' => '✅ Notebird is connected. New uploads will post here.',
+                    'text' => '✅ SlipNote is connected. New uploads will post here.',
                 ]);
         } catch (\Throwable $e) {
             $this->error('Request failed: '.$this->redact($e->getMessage()));

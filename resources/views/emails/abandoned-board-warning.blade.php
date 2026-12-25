@@ -17,7 +17,7 @@
                             <p style="margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif; font-size:13px; font-weight:bold; letter-spacing:0.5px; text-transform:uppercase; color:#5b5bd6;">SlipNote</p>
                             <h1 style="margin:0 0 8px 0; font-family:Arial,Helvetica,sans-serif; font-size:22px; line-height:1.25; color:#18181b;">Keep your board?</h1>
                             <p style="margin:0 0 20px 0; font-family:Arial,Helvetica,sans-serif; font-size:15px; line-height:1.5; color:#52525b;">
-                                <strong style="color:#18181b;">{{ $workspaceName }}</strong> has no files, and nobody has opened it for a few weeks. It will be removed in <strong style="color:#18181b;">{{ $days }} days</strong>. To keep it, just open it.
+                                <strong style="color:#18181b;">{{ $workspaceName }}</strong> has no files, and nobody has opened it for a while. It will be removed in <strong style="color:#18181b;">{{ $days }} days</strong>. To keep it, just open it.
                             </p>
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
                                 <tr>

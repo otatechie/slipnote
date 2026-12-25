@@ -22,7 +22,7 @@
                 <li>Don't upload illegal content or anything that could harm other users.</li>
                 <li>The site operator may remove any content, or remove or archive any board, that violates these terms, without notice. An archived board is closed to everyone, including its owner, but its files are kept and it can be restored.</li>
                 <li>A board used by children under 13 must be run by a teacher, with uploads locked so only the teacher adds files.</li>
-                <li>A board with no files that nobody opens for 30 days is removed. Owners with a recovery email are warned a week before; opening the board keeps it.</li>
+                <li>A board with no files is removed if nobody opens it for 30 days, or 90 days if it has courses. Owners with a recovery email are warned a week before; opening the board keeps it.</li>
             </ul>
         </section>
 

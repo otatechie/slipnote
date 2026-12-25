@@ -82,8 +82,10 @@ class CoursesController extends Controller
                 'materials_max_created_at' => $c->materials_max_created_at,
             ]),
             'totalCourses' => Course::count(),
-            'totalFiles' => $workspace->materials()->count(),
+            'totalFiles' => $files = $workspace->materials()->count(),
             'isOwner' => $isOwner,
+            // Only while there's nothing to keep it for, and only to who can fix that.
+            'removedAfterDays' => $isOwner && $files === 0 ? $workspace->abandonedAfterDays() : null,
             'uploadsOwnerOnly' => (bool) $workspace->uploads_owner_only,
             // Owner-only: a message from the operator, and when it was left.
             'operatorNote' => $isOwner && filled($workspace->operator_note)

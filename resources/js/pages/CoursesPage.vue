@@ -15,6 +15,7 @@ const props = defineProps({
     totalCourses: Number,
     totalFiles: Number,
     isOwner: Boolean,
+    removedAfterDays: Number,
     operatorNote: Object,
     uploadsOwnerOnly: Boolean,
     recoveryAvailable: Boolean,
@@ -541,7 +542,7 @@ function persistOrder() {
             </aside>
 
             <p v-if="showIntro" class="mb-5 text-[13px] text-muted">
-                <template v-if="needsFirstFile">Open a course to add the first file — a board that opens empty rarely gets opened twice.</template>
+                <template v-if="needsFirstFile">Open a course to add the first file. Without one, this board is removed after {{ removedAfterDays }} days if nobody opens it.</template>
                 <template v-else-if="totalCourses > 0 && uploadsOwnerOnly && !isOwner">Notes, slides and past papers for this class. Open a course to read or download them.</template>
                 <template v-else-if="totalCourses > 0">Notes, slides and past papers from your classmates. Open a course to read or add files.</template>
                 <template v-else>Your board's courses live here — add one to get started.</template>
@@ -587,6 +588,9 @@ function persistOrder() {
                             class="op-press mt-5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
                             <span class="text-lg leading-none">+</span> New course
                         </button>
+                        <p v-if="removedAfterDays" class="mx-auto mt-5 max-w-sm text-[13px] leading-relaxed text-muted">
+                            Add a file to keep this board. Without one, it’s removed after {{ removedAfterDays }} days if nobody opens it.
+                        </p>
                     </template>
                     <template v-else>
                         <p class="mx-auto mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">

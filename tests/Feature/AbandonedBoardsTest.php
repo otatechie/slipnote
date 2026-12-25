@@ -11,13 +11,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Boards with no files that nobody opens for 30 days are removed; owners with
- * a recovery email are warned a week before; opening the board resets both.
+ * Boards with no files that nobody opens for 30 days (90 with courses) are
+ * removed; owners with a recovery email are warned a week before; opening the board resets both.
  */
 class AbandonedBoardsTest extends TestCase
 {
@@ -62,6 +63,96 @@ class AbandonedBoardsTest extends TestCase
         $this->assertNotNull(Workspace::find($recent->id));
         $this->assertNotNull(Workspace::find($withFile->id));
         Storage::disk('local')->assertExists('materials/keep.pdf');
+    }
+
+    private function addCourse(Workspace $board): int
+    {
+        return $board->courses()->create(['code' => 'BIO 1', 'title' => 'Cells', 'slug' => 'bio-1', 'workspace_id' => $board->id])->id;
+    }
+
+    public function test_a_board_with_courses_set_up_is_kept_for_ninety_days(): void
+    {
+        $setUp = $this->board('Set Up', 80);
+        $old = $this->board('Set Up Long Ago', 91);
+        $this->addCourse($setUp);
+        $this->addCourse($old);
+
+        // Another board being open mustn't hide these courses from the count.
+        app(Tenancy::class)->set($this->board('Open Now', 1));
+        [$removed] = Workspace::pruneAbandoned();
+
+        $this->assertSame(1, $removed);
+        $this->assertNotNull(Workspace::find($setUp->id));
+        $this->assertNull(Workspace::find($old->id));
+    }
+
+    public function test_an_owner_with_courses_set_up_is_warned_a_week_before_ninety_days(): void
+    {
+        $board = $this->board('Next Semester', 80, email: 'owner@example.com');
+        $this->addCourse($board);
+
+        Workspace::pruneAbandoned();
+        Mail::assertNothingSent();
+
+        $this->travel(4)->days();
+        Workspace::pruneAbandoned();
+        Mail::assertSent(AbandonedBoardWarning::class, 1);
+    }
+
+    public function test_a_file_added_while_the_clean_up_runs_saves_the_board(): void
+    {
+        $first = $this->board('First', 100);
+        $second = $this->board('Second', 100);
+        $courseId = $this->addCourse($second);
+
+        // Both are listed as empty; the file lands while the first is being removed.
+        Workspace::deleted(function (Workspace $gone) use ($first, $courseId) {
+            if ($gone->is($first)) {
+                Material::forceCreate(['course_id' => $courseId, 'section' => 'notes', 'original_filename' => 'late.pdf',
+                    'stored_path' => 'materials/late.pdf', 'download_token' => 'dl-late', 'file_size' => 1]);
+            }
+        });
+        [$removed] = Workspace::pruneAbandoned();
+
+        $this->assertSame(1, $removed);
+        $this->assertNotNull(Workspace::find($second->id));
+        $this->assertSame(1, Material::count());
+    }
+
+    public function test_telegram_names_the_boards_removed(): void
+    {
+        config(['noteshare.telegram_bot_token' => 'bot', 'noteshare.telegram_chat_id' => '1']);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true])]);
+        $this->board('Class <b>4B</b>', 31);
+        $this->board('Physics 200', 31);
+
+        Workspace::pruneAbandoned();
+        $this->app->terminate();
+
+        Http::assertSent(fn ($request) => str_contains($request['text'], '2 boards removed')
+            && str_contains($request['text'], '• Class <b>4B</b>')
+            && str_contains($request['text'], '• Physics 200')
+            && ! isset($request['parse_mode']));
+    }
+
+    public function test_only_the_owner_of_a_board_with_no_files_is_told_it_will_be_removed(): void
+    {
+        $empty = $this->board('Empty', 1);
+        $setUp = $this->board('Set Up', 1);
+        $this->addCourse($setUp);
+        $kept = $this->board('Kept', 1, withFile: true);
+
+        $days = function (Workspace $board, bool $owner) {
+            $this->flushSession();
+            $session = $owner ? [$board->ownerSessionKey() => $board->ownerSessionValue()] : [];
+
+            return $this->withSession($session)->get('/'.$board->slug)->assertOk()->viewData('page')['props']['removedAfterDays'];
+        };
+
+        $this->assertSame(30, $days($empty, true));
+        $this->assertSame(90, $days($setUp, true));
+        $this->assertNull($days($kept, true));
+        $this->assertNull($days($empty, false));
     }
 
     public function test_an_owner_with_a_recovery_email_is_warned_and_given_a_week(): void

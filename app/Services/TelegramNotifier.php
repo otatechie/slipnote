@@ -123,7 +123,8 @@ class TelegramNotifier
     }
 
     /** The daily cleanup removed empty, unopened boards. */
-    public function notifyAbandonedRemoved(int $count): void
+    /** @param  array<int, string>  $names  the boards removed */
+    public function notifyAbandonedRemoved(array $names): void
     {
         $token = (string) config('noteshare.telegram_bot_token');
         $chatId = (string) config('noteshare.telegram_chat_id');
@@ -134,7 +135,13 @@ class TelegramNotifier
         try {
             $response = Http::asJson()->timeout(5)->post("https://api.telegram.org/bot{$token}/sendMessage", [
                 'chat_id' => $chatId,
-                'text' => "🧹 {$count} empty ".($count === 1 ? 'board' : 'boards').' removed: no files and not opened for 30 days.',
+                // Plain text, not HTML: the names are whatever people typed.
+                'text' => implode("\n", [
+                    '🧹 '.count($names).' '.(count($names) === 1 ? 'board' : 'boards').' removed: no files, and nobody opened '.(count($names) === 1 ? 'it' : 'them').'.',
+                    ...array_map(fn ($name) => '• '.$name, array_slice($names, 0, 20)),
+                    ...(count($names) > 20 ? ['and '.(count($names) - 20).' more'] : []),
+                ]),
+                'disable_web_page_preview' => true,
             ]);
             $this->noteResult($response->successful());
         } catch (\Throwable $e) {

@@ -94,8 +94,8 @@ them (keeping `/c/<slug>` links stable), delete a course with its files
 folded **Past courses** (files and links keep working), reorder courses and files, pin, rename
 or move files, and bulk-delete.
 
-Empty boards that nobody opens for 30 days are pruned automatically (owners
-with a recovery email are warned 7 days ahead). Boards with files are never
+Boards with no files that nobody opens for 30 days (90 if courses are set up)
+are pruned automatically (owners with a recovery email are warned 7 days ahead). Boards with files are never
 removed automatically.
 
 ### Owner recovery (opt-in)

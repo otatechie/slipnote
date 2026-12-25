@@ -6,6 +6,7 @@ use App\Mail\AbandonedBoardWarning;
 use App\Services\TelegramNotifier;
 use App\Support\MailBudget;
 use App\Support\OperatorSession;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
@@ -64,8 +65,11 @@ class Workspace extends Model
         $paths->each(fn ($path) => Storage::disk('local')->delete($path));
     }
 
-    /** An empty board unopened this long (by a person) is removed. */
+    /** A board with nothing on it, unopened this long (by a person), is removed. */
     public const ABANDONED_AFTER_DAYS = 30;
+
+    /** Longer when courses are set up: someone did that work, perhaps for next semester. */
+    public const ABANDONED_WITH_COURSES_AFTER_DAYS = 90;
 
     /** Owners with a recovery email are warned this long before. */
     public const ABANDON_WARNING_DAYS = 7;
@@ -76,9 +80,19 @@ class Workspace extends Model
         return $this->last_accessed_at ?? $this->created_at;
     }
 
+    /** How long this board is kept without a file. */
+    public function abandonedAfterDays(): int
+    {
+        // Unscoped: with another board current, this one's courses would count as none.
+        $courses = $this->courses_count
+            ?? Course::withoutWorkspaceScope()->where('workspace_id', $this->id)->count();
+
+        return $courses > 0 ? self::ABANDONED_WITH_COURSES_AFTER_DAYS : self::ABANDONED_AFTER_DAYS;
+    }
+
     public function removalDueAt(): Carbon
     {
-        $due = $this->lastActiveAt()->copy()->addDays(self::ABANDONED_AFTER_DAYS);
+        $due = $this->lastActiveAt()->copy()->addDays($this->abandonedAfterDays());
         if ($this->abandon_warned_at) {
             $due = $due->max($this->abandon_warned_at->copy()->addDays(self::ABANDON_WARNING_DAYS));
         }
@@ -90,12 +104,10 @@ class Workspace extends Model
     {
         $mailOn = ! in_array(config('mail.default'), ['log', 'array', null], true);
         $warnFrom = now()->subDays(self::ABANDONED_AFTER_DAYS - self::ABANDON_WARNING_DAYS);
-        $removed = 0;
+        $removed = [];
         $warned = 0;
 
-        static::query()
-            ->whereDoesntHave('materials')
-            ->whereNull('archived_at') // kept on purpose, however quiet
+        self::removable()
             ->whereRaw('COALESCE(last_accessed_at, created_at) < ?', [$warnFrom])
             ->each(function (self $board) use ($mailOn, &$removed, &$warned) {
                 try {
@@ -106,15 +118,29 @@ class Workspace extends Model
                 }
             });
 
-        if ($removed > 0) {
+        if ($removed !== []) {
             dispatch(fn () => app(TelegramNotifier::class)->notifyAbandonedRemoved($removed))->afterResponse();
         }
 
-        return [$removed, $warned];
+        return [count($removed), $warned];
     }
 
-    private static function pruneOne(self $board, bool $mailOn, int &$removed, int &$warned): void
+    private static function removable(): Builder
     {
+        return static::query()
+            ->whereDoesntHave('materials')
+            ->whereNull('archived_at'); // kept on purpose, however quiet
+    }
+
+    /** @param  array<int, string>  $removed  names of the boards removed so far */
+    private static function pruneOne(self $listed, bool $mailOn, array &$removed, int &$warned): void
+    {
+        // The list is minutes old by the last board on a slow mail day: look again.
+        $board = self::removable()->find($listed->id);
+        if ($board === null || $board->removalDueAt()->subDays(self::ABANDON_WARNING_DAYS)->isFuture()) {
+            return;
+        }
+
         // Warn first, once, where there is someone to warn.
         if ($mailOn && filled($board->recovery_email) && ! $board->abandon_warned_at) {
             // Over the mail budget the warning waits for a later run, and the
@@ -137,9 +163,20 @@ class Workspace extends Model
             return;
         }
 
-        if ($board->removalDueAt()->isPast()) {
-            $board->purge();
-            $removed++;
+        // Checked and deleted in one transaction, so a file can't land in between.
+        // If one is being saved right then, this fails and tries again tomorrow.
+        $gone = DB::transaction(function () use ($board) {
+            $current = self::removable()->find($board->id);
+            if ($current === null || $current->removalDueAt()->isFuture()) {
+                return false;
+            }
+            $current->purge();
+
+            return true;
+        });
+
+        if ($gone) {
+            $removed[] = $board->name;
         }
     }
 

@@ -14,7 +14,7 @@ Artisan::command('inspire', function () {
 Artisan::command('boards:prune-abandoned', function () {
     [$removed, $warned] = Workspace::pruneAbandoned();
     $this->info("{$removed} removed, {$warned} owners warned.");
-})->purpose('Remove boards with no files that nobody has opened for 30 days');
+})->purpose('Remove boards with no files that nobody opens for 30 days, or 90 with courses');
 
 Schedule::command('boards:prune-abandoned')->daily();
 

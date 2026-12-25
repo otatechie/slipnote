@@ -553,7 +553,7 @@
                         @endif
                         @if ($ws->materials_count === 0)
                             @php $daysLeft = max(0, (int) ceil(now()->diffInDays($ws->removalDueAt(), false))); @endphp
-                            · <span class="!whitespace-normal" title="Empty boards nobody opens for 30 days are removed">{{ $daysLeft > 0 ? 'removed in '.$daysLeft.' '.Str::plural('day', $daysLeft) : 'removed at the next cleanup' }}{{ $ws->abandon_warned_at ? ', owner warned' : '' }}</span>
+                            · <span class="!whitespace-normal" title="Boards with no files are removed if nobody opens them for {{ $ws->abandonedAfterDays() }} days">{{ $daysLeft > 0 ? 'removed in '.$daysLeft.' '.Str::plural('day', $daysLeft) : 'removed at the next cleanup' }}{{ $ws->abandon_warned_at ? ', owner warned' : '' }}</span>
                         @endif
                         @if ($ws->top_country)
                             · <span title="Most visits in 30 days came from here">{{ $ws->top_country }}</span>
