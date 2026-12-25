@@ -30,6 +30,22 @@ class VisitTally
         'github' => '/(^|\.)github\.com$/',
     ];
 
+    /** Names whose capitals ucfirst can't guess. */
+    private const SOURCE_LABELS = [
+        'duckduckgo' => 'DuckDuckGo',
+        'chatgpt' => 'ChatGPT',
+        'whatsapp' => 'WhatsApp',
+        'linkedin' => 'LinkedIn',
+        'github' => 'GitHub',
+    ];
+
+    /** "WhatsApp" from "whatsapp"; a plain host such as "moodle.example.edu" stays as it is. */
+    public static function sourceLabel(string $source): string
+    {
+        return self::SOURCE_LABELS[$source]
+            ?? (isset(self::KNOWN_SOURCES[$source]) || in_array($source, ['direct', 'other', 'ambassador'], true) ? ucfirst($source) : $source);
+    }
+
     public static function isBot(Request $request): bool
     {
         $agent = (string) $request->userAgent();

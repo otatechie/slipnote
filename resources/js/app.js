@@ -108,6 +108,23 @@ function initBladeActions() {
     })
 }
 
+/** Show / Hide for a secret field: <button hidden data-reveal="field-id">. */
+function initReveal() {
+    document.querySelectorAll('[data-reveal]').forEach((button) => {
+        const field = document.getElementById(button.getAttribute('data-reveal'))
+        if (!field) return
+        const show = (on) => {
+            field.type = on ? 'text' : 'password'
+            button.textContent = on ? 'Hide' : 'Show'
+            button.setAttribute('aria-label', on ? 'Hide the secret' : 'Show the secret')
+        }
+        button.addEventListener('click', () => show(field.type === 'password'))
+        // Sent as a password: a browser may remember what was typed in a text field.
+        field.form?.addEventListener('submit', () => show(false))
+        button.hidden = false
+    })
+}
+
 function initMenuDismiss() {
     document.addEventListener('click', (event) => {
         document.querySelectorAll('details.op-menu[open]').forEach((menu) => {
@@ -123,6 +140,7 @@ function initMenuDismiss() {
 function initBladeUi() {
     initThemeToggle()
     initBladeActions()
+    initReveal()
     initMenuDismiss()
 }
 

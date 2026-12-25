@@ -90,7 +90,8 @@ device).
 In **owner mode**, you can add courses (each with a required course code such
 as `PHYS 101` and title, unique by code within the board ignoring case), edit
 them (keeping `/c/<slug>` links stable), delete a course with its files
-(typing its name first if it has any), reorder courses and files, pin, rename
+(typing its name first if it has any), move a finished course into the board's
+folded **Past courses** (files and links keep working), reorder courses and files, pin, rename
 or move files, and bulk-delete.
 
 Empty boards that nobody opens for 30 days are pruned automatically (owners

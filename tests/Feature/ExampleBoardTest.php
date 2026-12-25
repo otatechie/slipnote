@@ -89,5 +89,6 @@ class ExampleBoardTest extends TestCase
 
         config(['noteshare.demo_board' => $this->makeBoard()->slug]);
         $this->get('/schools')->assertSee('See an example class')->assertSee(route('demo'));
+        $this->get('/')->assertSee('See an example board')->assertSee(route('demo'));
     }
 }

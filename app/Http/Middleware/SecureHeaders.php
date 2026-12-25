@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SecureHeaders
 {
-    private const INDEXABLE_ROUTES = ['welcome', 'privacy', 'terms', 'lecturers'];
+    private const INDEXABLE_ROUTES = ['welcome', 'privacy', 'terms', 'lecturers', 'schools'];
 
     public function handle(Request $request, Closure $next): Response
     {

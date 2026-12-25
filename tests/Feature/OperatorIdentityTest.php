@@ -43,4 +43,15 @@ class OperatorIdentityTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('&copy; '.date('Y').' SlipNote', false);
     }
+
+    public function test_privacy_says_who_to_write_to(): void
+    {
+        config(['noteshare.contact_email' => 'help@example.org']);
+        $this->get('/privacy')->assertOk()->assertSee('mailto:help@example.org', false);
+
+        config(['noteshare.contact_email' => null]);
+        $this->get('/privacy')->assertOk()
+            ->assertDontSee('mailto:', false)
+            ->assertSee('contact the operator of this site');
+    }
 }

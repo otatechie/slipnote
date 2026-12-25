@@ -124,6 +124,10 @@ class AmbassadorProgramTest extends TestCase
 
         $amb = Ambassador::firstOrFail();
         $this->assertSame('knust-kwame', $amb->slug);
+        // The numbers come first; adding someone sits under the list.
+        $this->asOperator()->get(route('operator.dashboard', ['tab' => 'ambassadors']))
+            ->assertOk()
+            ->assertSeeInOrder(['data-ref="knust-kwame"', 'Add an ambassador', 'How this works'], false);
         $this->assertSame('0244000000', $amb->phone);
         $this->assertStringContainsString('?ref=knust-kwame', $amb->link());
         $this->assertStringContainsString($amb->link(), $amb->inviteMessage());
@@ -172,7 +176,7 @@ class AmbassadorProgramTest extends TestCase
 
         $this->assertNotNull($amb->fresh()->retired_at);
 
-        // Still listed, faded, with their numbers -- under Retired.
+        // Still listed, greyed, with their numbers -- under Retired.
         $html = $this->asOperator()->get(route('operator.dashboard', ['tab' => 'ambassadors']))->getContent();
         $this->assertStringContainsString('data-ref="kwame" data-boards="1"', $html);
         $this->assertStringContainsString('Retired', $html);
@@ -271,7 +275,6 @@ class AmbassadorProgramTest extends TestCase
         $html = $this->asOperator()->get(route('operator.dashboard', ['tab' => 'ambassadors']))->getContent();
 
         $this->assertStringContainsString('NGN 500 due', $html);
-        $this->assertStringContainsString('Due this month: NGN 500.', $html);
         $this->assertStringNotContainsString('GHS', $html);
     }
 
@@ -313,12 +316,34 @@ class AmbassadorProgramTest extends TestCase
         $this->assertStringContainsString('data-ref="kwame" data-boards="2" data-seeded="1" data-active="1" data-due="12"', $html);
         $this->assertStringContainsString('data-ref="nobody" data-boards="1" data-seeded="0" data-active="0" data-due="0"', $html);
         $this->assertStringContainsString('GHS 12 due', $html);
-        $this->assertStringContainsString('Due this month: GHS 12.', $html);
+        $this->assertStringContainsString('1 board used in 30 days', $html);
+        // One person is owed, and their row says so.
+        $this->assertStringNotContainsString('Total due', $html);
         $this->assertStringContainsString('unknown ref', $html);
         $this->assertStringContainsString('?ref=kwame', $html);
         // Live ambassadors first, unknown refs after them, each under its own heading.
         $this->assertLessThan(strpos($html, 'data-ref="nobody"'), strpos($html, 'data-ref="kwame"'));
         $this->assertStringContainsString('Refs nobody owns', $html);
+    }
+
+    public function test_the_total_shows_once_more_than_one_ambassador_is_owed(): void
+    {
+        config(['noteshare.ambassador_reward' => 12, 'noteshare.ambassador_currency' => 'GHS']);
+        foreach (['ama', 'kofi', 'esi'] as $i => $slug) {
+            Ambassador::create(['name' => ucfirst($slug), 'slug' => $slug]);
+            // Esi has no boards at all.
+            if ($slug !== 'esi') {
+                [$ws] = Workspace::provision('Board '.$slug);
+                $ws->forceFill(['referrer' => $slug])->save();
+                $this->seedBoard($ws, 'AAA 10'.$i);
+                $this->visitedOn($ws, 0, 1, 2);
+            }
+        }
+
+        $html = $this->ambassadorsTab();
+
+        $this->assertStringContainsString('Total due: GHS 24', $html);
+        $this->assertSame(1, substr_count($html, 'No boards yet'));
     }
 
     // --- The footer link ---

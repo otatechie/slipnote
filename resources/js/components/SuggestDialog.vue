@@ -3,6 +3,7 @@ import { nextTick, ref, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import { suggestOpen, suggestPrefill } from './suggest'
 import { vModalFocus } from './modalFocus'
+import PopUp from './PopUp.vue'
 
 const form = useForm({ message: '', reply_to: '', page: '', website: '' })
 const sent = ref(false)
@@ -13,7 +14,7 @@ watch(suggestOpen, (open) => {
     sent.value = false
     form.clearErrors()
     if (!form.message) form.message = suggestPrefill.value
-    nextTick(() => messageField.value?.focus())
+    nextTick(() => messageField.value?.focus({ preventScroll: true }))
 })
 
 function close() {
@@ -34,11 +35,12 @@ function submit() {
 </script>
 
 <template>
+    <PopUp>
     <div v-if="suggestOpen" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
          role="dialog" aria-modal="true" aria-labelledby="suggestTitle"
          @keydown.escape.window="close">
-        <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="close"></div>
-        <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+        <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="close"></div>
+        <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
             <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
             <button type="button" @click="close" aria-label="Close"
                     class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:flex">
@@ -94,4 +96,5 @@ function submit() {
             </form>
         </div>
     </div>
+    </PopUp>
 </template>

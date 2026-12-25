@@ -109,6 +109,7 @@ class OperatorController extends Controller
             'tracking_started' => DB::table('board_visit_days')->exists(),
             // Created and never filled — the drop-off worth watching.
             'empty_boards' => Workspace::whereDoesntHave('materials')->count(),
+            'archived_boards' => Workspace::whereNotNull('archived_at')->count(),
         ];
 
         $boardQuery = trim((string) $request->query('q', ''));
@@ -143,7 +144,6 @@ class OperatorController extends Controller
                 'materials as reported_count' => fn ($q) => $q->whereHas('reports'),
             ])
             ->withSum('materials', 'file_size')
-            ->withMax('materials', 'created_at')
             ->when($boardSort === 'visited', fn ($q) => $q->orderByDesc('recent_arrivals')->orderByDesc('materials_count'))
             ->when($boardSort === 'opened', fn ($q) => $q->orderByRaw('last_accessed_at IS NULL')->orderByDesc('last_accessed_at'))
             ->when($boardSort === 'largest', fn ($q) => $q->orderByDesc('materials_sum_file_size'))
@@ -171,7 +171,7 @@ class OperatorController extends Controller
             'ambassadorRows' => $this->ambassadorRows($ambassadors),
             'visitors' => $this->tab($request) === 'visitors' ? $this->visitorStats() : null,
             'suggestions' => $this->tab($request) === 'suggestions' ? $this->describeSuggestions(Suggestion::latest()->limit(100)->get()) : collect(),
-            'suggestionsWeek' => Suggestion::where('created_at', '>=', now()->subDays(7))->count(),
+            'inboxCount' => Suggestion::count(),
             'setupWarnings' => $this->setupWarnings($request),
             'telegramFailed' => (bool) Cache::get(TelegramNotifier::FAILED_KEY),
         ]);
@@ -200,7 +200,7 @@ class OperatorController extends Controller
         }
 
         if (blank(config('noteshare.telegram_bot_token')) || blank(config('noteshare.telegram_chat_id'))) {
-            $warnings[] = 'Telegram isn\'t set up, so reports only reach the log. Check the Reported tab yourself to keep the '.config('noteshare.takedown_turnaround').' takedown promise.';
+            $warnings[] = 'Telegram isn\'t set up, so reports only reach the log. Check the Reports tab yourself to keep the '.config('noteshare.takedown_turnaround').' takedown promise.';
         } elseif ($failedAt = Cache::get(TelegramNotifier::FAILED_KEY)) {
             $warnings[] = 'The last Telegram alert failed to send ('.Carbon::parse($failedAt)->diffForHumans().'). Check TELEGRAM_BOT_TOKEN and that the bot is still in the chat; reports may not be reaching you.';
         }
@@ -331,24 +331,6 @@ class OperatorController extends Controller
             ->limit($limit)
             ->get();
 
-        $boards = $base()
-            ->where('workspace_id', '>', 0)
-            ->select('workspace_id', DB::raw('SUM(arrivals) as total'))
-            ->groupBy('workspace_id')
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $countriesByBoard = $base()
-            ->whereIn('workspace_id', $boards->pluck('workspace_id'))
-            ->select('workspace_id', 'country', DB::raw('SUM(arrivals) as total'))
-            ->groupBy('workspace_id', 'country')
-            ->get()
-            ->groupBy('workspace_id')
-            ->map(fn ($rows) => $rows->sortByDesc('total')->values()->map(fn ($r) => $r->country)->all());
-
-        $names = Workspace::query()->whereIn('id', $boards->pluck('workspace_id'))->get(['id', 'name', 'slug'])->keyBy('id');
-
         return [
             'days' => self::VISITOR_DAYS,
             'total' => (int) $base()->sum('arrivals'),
@@ -364,14 +346,6 @@ class OperatorController extends Controller
                 ->sortByDesc('total')
                 ->take(12)
                 ->values(),
-            'boards' => $boards->map(fn ($r) => [
-                'workspace' => $names->get($r->workspace_id),
-                'total' => (int) $r->total,
-                'countries' => array_map(
-                    fn ($c) => self::countryLabel($c),
-                    array_slice($countriesByBoard->get($r->workspace_id, []), 0, 3),
-                ),
-            ])->filter(fn ($r) => $r['workspace'] !== null)->values(),
         ];
     }
 
@@ -454,7 +428,7 @@ class OperatorController extends Controller
             'slug' => ['required', 'string', 'max:40', 'regex:'.Ambassador::SLUG_PATTERN, 'unique:ambassadors,slug',
                 function ($attr, $value, $fail) {
                     if (Ambassador::isChannel($value)) {
-                        $fail('Refs starting with “'.Ambassador::CHANNEL_PREFIX.'” are kept for your own channels. Pick another.');
+                        $fail('Link names starting with “'.Ambassador::CHANNEL_PREFIX.'” are kept for your own channels. Pick another.');
                     }
                 }],
             'campus' => 'nullable|string|max:80',
@@ -462,7 +436,7 @@ class OperatorController extends Controller
             'network' => 'nullable|in:'.implode(',', array_keys(Ambassador::NETWORKS)),
         ], [
             'slug.regex' => 'Lowercase letters, digits and hyphens only, e.g. knust-kwame.',
-            'slug.unique' => 'That ref is already taken. Never reuse one — a retired ambassador\'s boards still carry it.',
+            'slug.unique' => 'That link name is taken. Names are never reused, because a retired ambassador’s boards still carry theirs.',
         ]);
 
         $ambassador = Ambassador::create([
@@ -485,7 +459,7 @@ class OperatorController extends Controller
         $ambassador->forceFill(['retired_at' => now()])->save();
 
         return $this->dashboardRedirect($request, 'ambassadors')
-            ->with('done', "{$ambassador->name} retired. Their boards keep the ref; it won't be reused.");
+            ->with('done', "{$ambassador->name} retired. Their link keeps working, and the link name won’t be reused.");
     }
 
     /** Enter the operator secret (timing-safe, rate-limited). */
@@ -570,7 +544,7 @@ class OperatorController extends Controller
 
         return $this->dashboardRedirect($request)->with('done', $allowReupload
             ? 'File removed. It can be uploaded again.'
-            : 'File removed. Same bytes can’t be re-uploaded.');
+            : 'File removed and blocked. The same file can’t be uploaded again.');
     }
 
     /** Clear a file's reports without deleting it (a false alarm). */
@@ -589,7 +563,7 @@ class OperatorController extends Controller
 
         $material->reports()->delete();
 
-        return $this->dashboardRedirect($request)->with('done', 'Reports dismissed.');
+        return $this->dashboardRedirect($request)->with('done', 'Reports dismissed. The file stays up.');
     }
 
     /** Clear a batch of false alarms in one go. Serious reports are read one at a time. */
@@ -642,7 +616,7 @@ class OperatorController extends Controller
         ])->save();
 
         return redirect($back)
-            ->with('done', $note !== '' ? "Note left for the owner of “{$board->name}”." : 'Note removed.');
+            ->with('done', $note !== '' ? "Note sent to the owner of “{$board->name}”." : 'Note removed.');
     }
 
     /** Closes the board to everyone and keeps every file, until unarchived. */
@@ -652,7 +626,7 @@ class OperatorController extends Controller
 
         $board->forceFill(['archived_at' => now()])->saveQuietly();
 
-        return redirect($this->boardsListUrl($request))->with('done', "Archived “{$board->name}”. Find it under Archived.");
+        return redirect($this->boardsListUrl($request))->with('done', "Archived “{$board->name}”. The link to it is under the list.");
     }
 
     public function unarchiveBoard(Request $request, Workspace $board)
@@ -707,7 +681,7 @@ class OperatorController extends Controller
 
         $suggestion->delete();
 
-        return $this->dashboardRedirect($request, 'suggestions')->with('done', 'Suggestion deleted.');
+        return $this->dashboardRedirect($request, 'suggestions')->with('done', 'Message deleted.');
     }
 
     /** Reverse the last dismiss or remove, if the window hasn't closed. */

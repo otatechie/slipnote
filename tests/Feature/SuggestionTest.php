@@ -106,8 +106,7 @@ class SuggestionTest extends TestCase
         $this->withSession($session)
             ->get(route('operator.dashboard', ['tab' => 'suggestions']))
             ->assertOk()
-            ->assertSee('Offline mode please')
-            ->assertSee('0241234567');
+            ->assertSeeInOrder(['Inbox', '>1</span>', 'Offline mode please', '0241234567'], false);
 
         $this->withSession($session)
             ->post(route('operator.suggestions.delete', $s->id))
@@ -135,11 +134,14 @@ class SuggestionTest extends TestCase
             ->assertOk()
             ->assertSee('Nursing Level 200, NUR 201')
             ->assertSee('href="'.route('course.show', ['workspace' => $a->slug, 'slug' => 'nur-201']).'"', false)
-            ->assertSee('href="mailto:ama@example.com"', false)
+            ->assertSee('href="mailto:ama@example.com?subject=Your%20message%20to%20SlipNote"', false)
             ->assertSee('from the Start page')
             ->assertSee('href="tel:0241234567"', false)
             ->assertSee('from /gone-board-abc123')
+            // No mail app or phone can open this one, so it's written out.
             ->assertSee('my insta @kofi')
+            // No school has written, so nothing needs a heading.
+            ->assertDontSee('Other messages')
             ->assertDontSee('BIO 210')
             ->getContent();
 
@@ -187,20 +189,20 @@ class SuggestionTest extends TestCase
         $this->assertNull($ws->fresh()->operator_note_seen_at);
         $operator = fn () => $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->get(route('operator.dashboard', ['tab' => 'boards', 'empty' => 1]));
-        $operator()->assertSee('note left')->assertDontSee('note seen');
+        $operator()->assertSee('note sent')->assertDontSee('note seen');
 
         // The owner sees it, and the operator sees that they did.
         $this->withSession([$ws->ownerSessionKey() => $ws->ownerSessionValue()])
             ->get('/'.$ws->slug)
             ->assertInertia(fn ($page) => $page->where('operatorNote.text', 'Could we ask you two questions?'));
         $this->assertNotNull($ws->fresh()->operator_note_seen_at);
-        $operator()->assertSee('note seen')->assertDontSee('note left');
+        $operator()->assertSee('note seen')->assertDontSee('note sent');
 
         // A new note starts over.
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->post(route('operator.boards.note', $ws->id), ['note' => 'One more thing.']);
         $this->assertNull($ws->fresh()->operator_note_seen_at);
-        $operator()->assertSee('note left');
+        $operator()->assertSee('note sent');
     }
 
     public function test_an_empty_note_removes_it_and_only_the_operator_can_set_one(): void

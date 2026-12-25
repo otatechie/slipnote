@@ -1,12 +1,14 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { Head, useForm, usePage, router } from '@inertiajs/vue3'
 import AppLayout from '@/components/AppLayout.vue'
+import PopUp from '@/components/PopUp.vue'
 import { vModalFocus } from '@/components/modalFocus'
 import { useSecretFlash } from '@/components/secretFlash'
 
 const props = defineProps({
     recent: { type: Array, default: () => [] },
+    name: { type: String, default: '' },  // a class name typed on the home page
     severalBoards: Boolean,  // this device runs enough boards to be a school's
 })
 
@@ -31,9 +33,20 @@ const errors = computed(() => page.props.errors)
 const returning = computed(() => props.recent.length > 0)
 
 // Create form
-const createForm = useForm({ name: '' })
-const creating = ref(!returning.value || !!errors.value?.name)
+const createForm = useForm({ name: props.name })
+const creating = ref(!returning.value || !!errors.value?.name || props.name !== '')
 const nameField = ref(null)
+
+// From the home page: ?name= fills the form in, ?open=1 asks for a board's link.
+// Used once: a reload or a trip back here later starts afresh.
+onMounted(() => {
+    const query = new URLSearchParams(window.location.search)
+    // A device with boards of its own lists them already.
+    if (query.has('open') && !returning.value) startFinding()
+    if (query.has('name') || query.has('open')) {
+        router.replace({ url: '/start', props: (p) => ({ ...p, name: '' }), preserveState: true, preserveScroll: true })
+    }
+})
 
 function startCreating() {
     creating.value = true
@@ -47,72 +60,38 @@ function boardSummary(ws) {
     return `${courses} · ${ws.files === 1 ? '1 file' : `${ws.files} files`}`
 }
 
-const slugPreview = computed(() => {
-    const s = createForm.name.trim().toLowerCase()
-    return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-})
-
 function create() {
     createForm.post('/workspaces', { preserveScroll: true })
 }
 
+// One box, two reasons to use it: 'open' a board, or 'recover' its owner link.
+const finding = ref(errors.value?.openLink ? 'open' : '')
+const openLinkRef = ref(null)
 const openForm = useForm({ openLink: '' })
 
-function open() {
-    openForm.post('/workspaces/open', { preserveScroll: true })
-}
-
-function boardSlug(input) {
-    let t = input.trim()
-    if (!t) return ''
-    if (t.includes('/')) {
-        try {
-            t = new URL(t.includes('://') ? t : 'https://' + t.replace(/^\/+/, '')).pathname.split('/')[1] || ''
-        } catch { return '' }
-    }
-    return t.toLowerCase()
-}
-
-function recoveryUrl() {
-    const slug = boardSlug(openForm.openLink)
-    return slug ? `/${slug}/recover` : null
-}
-
-const openLinkRef = ref(null)
-const finding = ref(!!errors.value?.openLink)
-
-function startFinding() {
-    finding.value = true
+function startFinding(why = 'open') {
+    if (finding.value !== why && errors.value?.openLink) router.replaceProp('errors', ({ openLink, ...rest }) => rest)
+    finding.value = why
     nextTick(() => openLinkRef.value?.focus())
 }
 
-function recover() {
-    const url = recoveryUrl()
-    if (!url) {
-        startFinding()
-        return
-    }
-    router.visit(url)
+function open() {
+    openForm.transform((data) => ({ ...data, recover: finding.value === 'recover' }))
+        .post('/workspaces/open', { preserveScroll: true })
 }
 
 // Owner receipt
 const saved = ref(false)
 const copied = ref(false)
+const copiedOnce = ref(false)
 const downloaded = ref(false)
 
 function copyOwnerLink() {
     window.copyText(receipt.ownerUrl).then(() => {
         copied.value = true
-        saved.value = true
+        // Doesn't tick "saved": a copied link is gone at the next copy.
+        copiedOnce.value = true
         setTimeout(() => { copied.value = false }, 2000)
-    }).catch(() => {})
-}
-
-const shareCopied = ref(false)
-function copyShareLink() {
-    window.copyText(receipt.createdUrl).then(() => {
-        shareCopied.value = true
-        setTimeout(() => { shareCopied.value = false }, 2000)
     }).catch(() => {})
 }
 
@@ -164,8 +143,8 @@ function confirmForget() {
                 </a>
                 <template v-if="receipt.ownerUrl">
                     <h1 class="op-title text-[2.15rem] font-bold text-ink">Save your owner link</h1>
-                    <p class="mx-auto mt-2 max-w-sm text-[15px] text-muted">
-                        It's shown only once — copy it or download it before you continue.
+                    <p class="mx-auto mt-2 max-w-sm text-balance text-[15px] text-muted">
+                        You’ll need it to manage this board on another phone or computer. We only show it once.
                     </p>
                 </template>
                 <template v-else-if="returning">
@@ -205,35 +184,21 @@ function confirmForget() {
                                 <span v-else>Copied ✓</span>
                             </button>
                             <button type="button" @click="downloadTxt"
-                                    class="op-press min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-semibold text-muted transition hover:bg-sky/30 hover:text-ink sm:min-h-9">
-                                <span v-if="!downloaded">Download .txt</span>
+                                    class="op-press op-pill min-h-11 shrink-0 cursor-pointer rounded-full px-4 text-[13px] font-semibold text-ink sm:min-h-9">
+                                <span v-if="!downloaded">Save as a file</span>
                                 <span v-else>Saved ✓</span>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="mt-5">
-                        <p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-muted">
-                            <svg aria-hidden="true" class="size-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.12-2.12a3 3 0 0 0-4.24-4.24l-.7.7" />
-                                <path d="M11.5 8.5a3 3 0 0 0-4.24 0L5.14 10.62a3 3 0 0 0 4.24 4.24l.7-.7" />
-                            </svg>
-                            Share link · once it has files
+                        <!-- Always in the page, so screen readers announce it when it fills. -->
+                        <p role="status" class="text-[13px] text-ink" :class="copiedOnce ? 'mt-2.5' : ''">
+                            <template v-if="copiedOnce">Copied. Now paste it somewhere safe, like your notes or a message to yourself.</template>
                         </p>
-                        <div class="flex items-stretch overflow-hidden rounded-lg border border-sky bg-base">
-                            <span class="min-w-0 flex-1 cursor-text select-all truncate px-3 py-2.5 font-mono text-[12px] leading-relaxed text-ink">{{ receipt.createdUrl }}</span>
-                            <button type="button" @click="copyShareLink"
-                                    class="min-h-11 shrink-0 cursor-pointer border-l border-sky px-4 text-[13px] font-semibold text-neon transition hover:bg-sky/30 sm:min-h-9">
-                                <span v-if="!shareCopied">Copy</span>
-                                <span v-else>Copied ✓</span>
-                            </button>
-                        </div>
                     </div>
 
                     <label class="mt-6 flex cursor-pointer items-start gap-2.5 text-[13px] text-ink">
                         <input type="checkbox" v-model="saved"
                                class="mt-0.5 size-4.5 shrink-0 cursor-pointer accent-neon">
-                        <span>I've saved the owner link; I won't see it again.</span>
+                        <span>I’ve saved my owner link</span>
                     </label>
 
                     <button type="button" @click="proceed" :disabled="!saved"
@@ -302,69 +267,65 @@ function confirmForget() {
                 </template>
 
                 <form v-if="creating" @submit.prevent="create" class="op-card p-5 sm:p-6" :class="returning ? 'mt-3.5' : ''">
-                    <label for="name" class="block text-[13px] font-semibold text-ink">Your class</label>
+                    <label for="name" class="block text-[13px] font-semibold text-ink">Name your class</label>
                     <p class="mb-2 mt-0.5 text-[12px] text-muted">One board for the whole class. You'll add each course inside it.</p>
                     <input id="name" ref="nameField" type="text" v-model="createForm.name"
                            placeholder="e.g. ECON Level 200" :autofocus="!returning"
+                           :aria-invalid="!!errors.name" :aria-describedby="errors.name ? 'nameError' : undefined"
                            class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted shadow-sm">
 
-                    <div class="mt-2 text-[12px]">
-                        <span v-if="errors.name" role="alert" class="text-danger">{{ errors.name[0] }}</span>
-                        <span v-else-if="slugPreview" class="text-muted">
-                            Your link: <span class="font-semibold text-ink">/{{ slugPreview }}-······</span>
-                            · ends in a code, so it can't be guessed
-                        </span>
-                        <span v-else class="text-muted">
-                            Your link will look like <span class="font-medium text-ink">/econ-level-200-k7q2m9</span>
-                        </span>
-                    </div>
+                    <p v-if="errors.name" id="nameError" role="alert" class="mt-2 text-[13px] text-danger">{{ errors.name[0] }}</p>
 
                     <button type="submit" :disabled="createForm.processing"
                             class="op-press mt-4 min-h-11 w-full cursor-pointer rounded-full bg-neon text-[15px] font-semibold text-white disabled:opacity-60">
                         Create board
                     </button>
                     <p class="mt-3 text-[12px] text-muted">
-                        You'll get a link to share, and a private owner link to keep.
+                        Next, you’ll get a private owner link to keep.
                     </p>
                 </form>
 
                 <div class="mt-7 text-center text-[13px] leading-relaxed text-muted">
                     <p>
                         {{ returning ? 'Looking for another board?' : 'Already made one?' }}
-                        <button type="button" @click="startFinding"
+                        <button type="button" @click="startFinding('open')"
                                 class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-neon hover:underline">Open it with its link</button>
                     </p>
                     <p>
-                        <button type="button" @click="recover"
+                        <button type="button" @click="startFinding('recover')"
                                 class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-neon hover:underline">Lost your owner link?</button>
                     </p>
                 </div>
 
                 <div v-if="finding" class="mt-4">
+                    <label for="openLink" :class="finding === 'recover' ? 'mb-2 block text-[13px] font-semibold text-ink' : 'sr-only'">
+                        {{ finding === 'recover' ? 'Paste your board’s link and we’ll help you get back in' : 'Board link' }}
+                    </label>
                     <form @submit.prevent="open" class="flex flex-col gap-2 sm:flex-row">
                         <input id="openLink" ref="openLinkRef" type="text" v-model="openForm.openLink"
-                               aria-label="Board link" inputmode="url" autocapitalize="off" spellcheck="false"
+                               inputmode="url" autocapitalize="off" spellcheck="false"
                                placeholder="Paste the board's link…"
+                               :aria-invalid="!!errors.openLink" :aria-describedby="errors.openLink ? 'openLinkError' : undefined"
                                class="w-full min-w-0 flex-1 rounded-xl border border-sky bg-surface px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted shadow-sm">
                         <button type="submit" :disabled="openForm.processing"
                                 class="op-press min-h-11 w-full shrink-0 cursor-pointer rounded-full border border-muted/50 px-5 text-[15px] font-semibold text-ink transition hover:bg-sky/30 disabled:opacity-60 sm:w-auto">
-                            Open
+                            {{ finding === 'recover' ? 'Continue' : 'Open' }}
                         </button>
                     </form>
-                    <span v-if="errors.openLink" role="alert" class="mt-2 block text-[13px] text-danger">{{ errors.openLink[0] }}</span>
-                    <p class="mt-2 text-[12px] text-muted">
-                        Lost the owner link?
-                        <button type="button" @click="recover" class="cursor-pointer font-semibold text-neon hover:underline">Recover it with this board's link</button>
+                    <span v-if="errors.openLink" id="openLinkError" role="alert" class="mt-2 block text-[13px] text-danger">{{ errors.openLink[0] }}</span>
+                    <p v-if="finding === 'recover'" class="mt-2 text-[12px] text-muted">
+                        Don’t have it? Anyone in the class can send it to you.
                     </p>
                 </div>
             </template>
         </div>
 
+        <PopUp>
         <div v-if="forgetTarget" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
              role="dialog" aria-modal="true" aria-label="Remove board from list"
              @keydown.escape.window="forgetTarget = null">
-            <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="forgetTarget = null"></div>
-            <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+            <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="forgetTarget = null"></div>
+            <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                 <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                 <button type="button" @click="forgetTarget = null" aria-label="Close"
                         class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
@@ -387,5 +348,6 @@ function confirmForget() {
                 </div>
             </div>
         </div>
+        </PopUp>
     </AppLayout>
 </template>

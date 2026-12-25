@@ -126,13 +126,16 @@ class SchoolsPageTest extends TestCase
     {
         config(['noteshare.operator_secret' => 'op-secret']);
         $this->post('/schools', $this->form());
+        // Newer than the enquiry, and still listed under it.
+        $this->travel(5)->minutes();
+        Suggestion::create(['message' => 'Dark mode please', 'page' => '/start']);
 
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->get(route('operator.dashboard', ['tab' => 'suggestions']))
             ->assertOk()
             ->assertSee('St. Mary’s Basic School · Mrs Asante, Head of English · 12 classes')
             ->assertSee('We have three Grade 5 classes on boards already.')
-            ->assertSee('school enquiry')
+            ->assertSeeInOrder(['School enquiries', 'St. Mary’s Basic School', 'Other messages', 'Dark mode please'])
             ->assertSee('href="tel:+233200000000"', false)
             ->assertDontSee('School: St. Mary’s');
     }

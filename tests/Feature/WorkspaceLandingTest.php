@@ -27,6 +27,23 @@ class WorkspaceLandingTest extends TestCase
         $response->assertSessionHas('ownerUrl');
     }
 
+    public function test_a_class_name_typed_on_the_home_page_is_carried_to_start(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('action="'.route('start').'"', false)
+            ->assertSee('name="name"', false)
+            ->assertSee(route('start', ['open' => 1]), false);
+
+        $name = fn (string $query) => $this->get('/start'.$query)->assertOk()->viewData('page')['props']['name'];
+
+        $this->assertSame('ECON Level 200', $name('?name=+ECON+Level+200+'));
+        $this->assertSame('', $name(''));
+        $this->assertSame('', $name('?name='));
+        $this->assertSame('', $name('?name[]=x'));
+        $this->assertSame(60, mb_strlen($name('?name='.str_repeat('a', 200))));
+        $this->assertSame(0, Workspace::count()); // opening the link makes nothing
+    }
+
     public function test_proceed_is_a_no_op_when_nothing_was_created(): void
     {
         // The home page renders without flash data
@@ -230,19 +247,16 @@ class WorkspaceLandingTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('Is it only for universities?')
             ->assertSee('Teachers use it too')
-            // The steps show a school class beside a university one, not only ECON courses.
-            ->assertSee("Year\u{00A0}9\u{00A0}Science")
+            // The steps name a school subject beside a university course, not only ECON.
             ->assertSee('ECON 201 or Biology');
     }
 
     public function test_how_it_works_says_which_link_to_share(): void
     {
         // The owner link controls the board; posted in a class group, everyone could delete.
-        // The example link carries the code real links get, so nobody expects a bare name.
         $this->get('/')->assertOk()
             ->assertSee('You get two links')
-            ->assertSee('a private owner link to keep safe')
-            ->assertSee('econ-level-200-k7q2xm');
+            ->assertSee('a private owner link to keep safe');
     }
 
     public function test_the_legal_pages_describe_what_the_operator_can_really_do(): void
@@ -270,7 +284,7 @@ class WorkspaceLandingTest extends TestCase
     public function test_free_is_promised_per_class_not_as_no_paid_plan_ever(): void
     {
         $this->get('/')->assertOk()
-            ->assertSee('Yes, for every class.')
+            ->assertSee('A free board for your class')
             ->assertDontSee('There is no paid plan');
     }
 
@@ -293,5 +307,26 @@ class WorkspaceLandingTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('Can I stop others adding files?')
             ->assertSee('lock uploads so only they add files');
+    }
+
+    public function test_someone_who_lost_their_owner_link_goes_on_to_recovery(): void
+    {
+        [$board] = Workspace::provision('CS Masters 2026');
+
+        $this->post('/workspaces/open', ['openLink' => 'slipnote.co/'.$board->slug, 'recover' => true])
+            ->assertRedirect(route('workspace.recover', ['workspace' => $board->slug]));
+        $this->post('/workspaces/open', ['openLink' => 'slipnote.co/'.$board->slug, 'recover' => false])
+            ->assertRedirect(route('courses.index', ['workspace' => $board->slug]));
+        // A wrong link is caught here, as it is for opening a board.
+        $this->post('/workspaces/open', ['openLink' => 'nope-abcdef', 'recover' => true])
+            ->assertSessionHasErrors(['openLink']);
+    }
+
+    public function test_a_missing_class_name_is_asked_for_in_plain_words(): void
+    {
+        $this->post('/workspaces', ['name' => ''])
+            ->assertSessionHasErrors(['name' => 'Please type your class’s name first.']);
+        $this->post('/workspaces', ['name' => 'x'])
+            ->assertSessionHasErrors(['name' => 'Use at least 2 characters.']);
     }
 }

@@ -116,7 +116,7 @@ class AbandonedBoardsTest extends TestCase
 
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->get(route('operator.dashboard', ['tab' => 'boards', 'empty' => 1]))
-            ->assertSee('removed in 10 days if still empty');
+            ->assertSee('removed in 10 days');
     }
 
     public function test_the_daily_run_happens_once_a_day(): void

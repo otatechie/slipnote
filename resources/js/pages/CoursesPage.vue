@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3'
 import AppLayout from '@/components/AppLayout.vue'
+import CourseRow from '@/components/CourseRow.vue'
+import PopUp from '@/components/PopUp.vue'
+import { tapped } from '@/components/lastInput'
 import { openSuggest } from '@/components/suggest'
 import { vModalFocus } from '@/components/modalFocus'
 import { useFabVisibility } from '@/components/fabVisibility.js'
@@ -85,6 +88,17 @@ function dismissNote() {
 function replyToNote() {
     openSuggest(`Reply about "${props.workspace.name}": `)
 }
+
+// The line saying what a board is helps once. After that it only pushes the
+// courses down, so a device that has opened this board before doesn't get it.
+const VISITED_KEY = 'slipnote_visited_' + props.workspace.slug
+const visitedBefore = ref(false)
+try {
+    visitedBefore.value = window.localStorage.getItem(VISITED_KEY) === '1'
+    if (props.totalCourses > 0) window.localStorage.setItem(VISITED_KEY, '1')
+} catch { }
+const needsFirstFile = computed(() => props.isOwner && props.totalCourses > 0 && props.totalFiles === 0)
+const showIntro = computed(() => !visitedBefore.value || props.totalCourses === 0 || needsFirstFile.value)
 
 const RECOVERY_LATER_KEY = 'slipnote_recovery_later_' + props.workspace.slug
 const RECOVERY_LATER_MS = 30 * 24 * 60 * 60 * 1000
@@ -227,6 +241,16 @@ function deleteCourse() {
     })
 }
 
+const movingPast = ref(false)
+function setPast(past) {
+    if (!editing.value || movingPast.value) return
+    movingPast.value = true
+    router.post(courseUrl(editing.value.slug) + '/past', { past }, {
+        onSuccess: () => { sheet.value = false },
+        onFinish: () => { movingPast.value = false },
+    })
+}
+
 const settingsOpen = ref(
     !!page.props.flash?.recoverySaved
     || !!page.props.flash?.nameSaved
@@ -276,8 +300,13 @@ const unlockOpen = ref(!!(errors.value?.ownerInput))
 const unlockForm = useForm({ ownerInput: '' })
 const ownerField = ref(null)
 watch(unlockOpen, (v) => {
-    if (v) setTimeout(() => ownerField.value?.focus(), 50)
+    if (v) setTimeout(() => ownerField.value?.focus({ preventScroll: true }), 50)
 })
+// Once it's open: only then is its full height known.
+function showUnlockPanel() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('unlockPanel')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' })
+}
 
 function onEscape() {
     if (confirmingCourseDelete.value) { confirmingCourseDelete.value = false; return }
@@ -333,27 +362,6 @@ const storageTone = computed(() => {
     return 'text-muted'
 })
 
-// Date helper
-function timeAgo(dateStr) {
-    if (!dateStr) return null
-    const d = new Date(dateStr)
-    const secs = Math.floor((Date.now() - d) / 1000)
-    if (secs < 60) return 'just now'
-    const mins = Math.floor(secs / 60)
-    if (mins < 60) return `${mins}m ago`
-    const hrs = Math.floor(mins / 60)
-    if (hrs < 24) return `${hrs}h ago`
-    const days = Math.floor(hrs / 24)
-    if (days < 30) return `${days}d ago`
-    const months = Math.floor(days / 30)
-    if (months < 12) return `${months}mo ago`
-    return `${Math.floor(months / 12)}y ago`
-}
-
-function plural(n, word) {
-    return n === 1 ? `${n} ${word}` : `${n} ${word}s`
-}
-
 function courseUrl(slug) {
     return '/' + props.workspace.slug + '/c/' + slug
 }
@@ -362,11 +370,26 @@ function recoveryUrl() {
     return '/' + props.workspace.slug + '/recover'
 }
 
-const canReorder = computed(() => props.isOwner && !localSearch.value && localSort.value === 'manual' && props.courses.length > 1)
+const current = computed(() => props.courses.filter(c => !c.past))
+const past = computed(() => props.courses.filter(c => c.past))
+
+// Folded until asked for, but a search must never hide its own matches.
+const pastOpen = ref(false)
+const pastShown = computed(() => pastOpen.value || !!props.search)
+// Unfolds for a tap on its heading. A search opens and shuts it too, and that stays instant.
+const pastUnfolds = ref(false)
+watch(() => props.search, () => { pastUnfolds.value = false }, { flush: 'sync' })
+function togglePast(e) {
+    pastUnfolds.value = e.detail > 0
+    pastOpen.value = !pastShown.value
+}
+const pastNew = computed(() => past.value.reduce((n, c) => n + c.new_count, 0))
+
+const canReorder = computed(() => props.isOwner && !localSearch.value && localSort.value === 'manual' && current.value.length > 1)
 const reordering = ref(false)
 const draggable = computed(() => canReorder.value && reordering.value)
-const dragList = ref([...props.courses])
-watch(() => props.courses, (v) => { dragList.value = [...v] })
+const dragList = ref([...current.value])
+watch(current, (v) => { dragList.value = [...v] })
 
 let dragSrcId = null
 let orderBeforeDrag = ''
@@ -409,7 +432,7 @@ function moveCourse(index, dir) {
 // Until every save is back, the list keeps the order being saved: tapping
 // Done mid-save would otherwise show the last saved order, then jump.
 const savingOrder = ref(0)
-const listed = computed(() => (draggable.value || savingOrder.value > 0) && props.courses.length > 1 ? dragList.value : props.courses)
+const listed = computed(() => (draggable.value || savingOrder.value > 0) && current.value.length > 1 ? dragList.value : current.value)
 
 function persistOrder() {
     router.post('/' + props.workspace.slug + '/courses/reorder', {
@@ -419,9 +442,9 @@ function persistOrder() {
         onStart: () => { savingOrder.value++ },
         onFinish: () => { savingOrder.value-- },
         // Back to the saved order; the app-wide handler says what went wrong.
-        onError: () => { dragList.value = [...props.courses] },
-        onHttpException: () => { dragList.value = [...props.courses] },
-        onNetworkError: () => { dragList.value = [...props.courses] },
+        onError: () => { dragList.value = [...current.value] },
+        onHttpException: () => { dragList.value = [...current.value] },
+        onNetworkError: () => { dragList.value = [...current.value] },
     })
 }
 </script>
@@ -445,8 +468,8 @@ function persistOrder() {
                     All boards
                 </a>
                 <a v-else href="/"
-                    class="inline-flex h-11 items-center gap-1.5 text-[13px] font-bold text-muted transition hover:text-ink">
-                    <img src="/logo-mark.png" alt="" class="size-4">
+                    class="inline-flex h-11 items-center gap-1.5 text-[15px] font-bold text-muted transition hover:text-ink">
+                    <img src="/logo-mark.png" alt="" class="size-5">
                     SlipNote
                 </a>
                 <button v-if="isOwner" type="button" @click="settingsOpen = true"
@@ -517,14 +540,14 @@ function persistOrder() {
                 </template>
             </aside>
 
-            <p class="mb-5 text-[13px] text-muted">
-                <template v-if="isOwner && totalCourses > 0 && totalFiles === 0">Open a course to add the first file — a board that opens empty rarely gets opened twice.</template>
+            <p v-if="showIntro" class="mb-5 text-[13px] text-muted">
+                <template v-if="needsFirstFile">Open a course to add the first file — a board that opens empty rarely gets opened twice.</template>
                 <template v-else-if="totalCourses > 0 && uploadsOwnerOnly && !isOwner">Notes, slides and past papers for this class. Open a course to read or download them.</template>
                 <template v-else-if="totalCourses > 0">Notes, slides and past papers from your classmates. Open a course to read or add files.</template>
                 <template v-else>Your board's courses live here — add one to get started.</template>
             </p>
 
-            <div v-if="totalCourses > 0" class="mb-7 flex items-center gap-2">
+            <div v-if="totalCourses > 0" class="mb-7 flex items-center gap-2" :class="{ 'mt-4 sm:mt-0': !showIntro }">
                 <button type="button" @click="share"
                     class="op-pill op-press inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-sky/50 bg-surface px-4 text-[13px] font-semibold text-ink transition sm:h-9 sm:flex-none">
                     <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor"
@@ -587,8 +610,10 @@ function persistOrder() {
                 </div>
 
                 <div class="mb-2 flex min-h-11 items-center justify-between gap-3 sm:min-h-8">
-                    <h2 class="text-[14px] font-semibold text-ink">
-                        Courses <span class="font-normal tabular-nums text-muted">· {{ totalCourses }}</span>
+                    <!-- A search looks through past courses too, so then it counts every match. -->
+                    <h2 aria-live="polite" class="text-[14px] font-semibold text-ink">
+                        <template v-if="search && courses.length > 0">{{ courses.length === 1 ? '1 course' : `${courses.length} courses` }} found</template>
+                        <template v-else>Courses<span v-if="!search" class="font-normal tabular-nums text-muted"> · {{ current.length }}</span></template>
                     </h2>
                     <button v-if="canReorder" type="button" @click="reordering = !reordering"
                         :aria-pressed="reordering"
@@ -597,18 +622,25 @@ function persistOrder() {
                         {{ reordering ? 'Done' : 'Reorder' }}
                     </button>
                 </div>
-                <div v-if="totalCourses > 6" class="mb-4 flex flex-col gap-2 sm:flex-row">
-                    <input type="search" v-model="localSearch" :placeholder="`Search ${totalCourses} courses…`"
+                <div v-if="totalCourses > 6" class="mb-4 flex gap-2">
+                    <input type="search" v-model="localSearch" placeholder="Search courses…"
                         aria-label="Search courses"
-                        class="op-pill box-border h-11 w-full min-w-0 appearance-none rounded-xl border border-sky bg-surface px-3.5 text-[14px] font-medium leading-none text-ink shadow-sm placeholder:font-normal placeholder:text-muted sm:flex-1">
-                    <div class="relative">
+                        class="op-pill box-border h-11 min-w-0 flex-1 appearance-none rounded-xl border border-sky bg-surface px-3.5 text-[14px] font-medium leading-none text-ink shadow-sm placeholder:font-normal placeholder:text-muted">
+                    <!-- On a phone, an icon the size of a button with the real select under it, so search keeps the row. -->
+                    <div class="relative shrink-0">
                         <select v-model="localSort" aria-label="Sort courses"
-                            class="op-pill box-border h-11 w-full appearance-none rounded-xl border border-sky bg-surface pl-3.5 pr-10 text-[14px] font-medium leading-none text-ink shadow-sm sm:w-auto">
-                            <option value="manual">Custom order</option>
-                            <option value="active">Most recently active</option>
-                            <option value="az">A–Z</option>
+                            class="op-pill box-border h-11 w-11 cursor-pointer appearance-none rounded-xl border border-sky bg-surface px-0 text-[14px] font-medium leading-none text-transparent shadow-sm sm:w-auto sm:pl-3.5 sm:pr-10 sm:text-ink">
+                            <option value="manual" class="text-ink">Board order</option>
+                            <option value="active" class="text-ink">Most recently active</option>
+                            <option value="az" class="text-ink">A–Z</option>
                         </select>
-                        <svg class="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                        <svg aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden"
+                            :class="localSort === 'manual' ? 'text-muted' : 'text-neon'"
+                            viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6.5 4v12M3.5 13l3 3 3-3M13.5 16V4M10.5 7l3-3 3 3" />
+                        </svg>
+                        <svg aria-hidden="true" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-4 -translate-y-1/2 text-muted sm:block"
                             viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
@@ -619,16 +651,20 @@ function persistOrder() {
                     No courses match "<span class="font-semibold text-ink">{{ localSearch }}</span>".
                 </p>
 
-                <div v-else class="op-card overflow-hidden">
-                    <div v-for="(course, idx) in listed"
-                        :key="course.id" :draggable="draggable && courses.length > 1"
-                        @dragstart="draggable && courses.length > 1 && onDragStart($event, course.id)"
-                        @dragover="draggable && courses.length > 1 && onDragOver($event, course.id)"
-                        @drop="draggable && $event.preventDefault()"
-                        @dragend="draggable && courses.length > 1 && onDragEnd()"
-                        class="op-row group flex items-start gap-3 sm:gap-4">
+                <p v-else-if="current.length === 0 && !search" class="op-card px-6 py-8 text-center text-[14px] text-muted">
+                    No current courses. Earlier ones are in past courses below.
+                </p>
 
-                        <div v-if="draggable && courses.length > 1" class="-my-1 flex shrink-0 flex-col items-center">
+                <div v-else-if="current.length > 0" class="op-card op-courses" :class="{ 'op-courses-wide': !draggable }">
+                    <div v-for="(course, idx) in listed"
+                        :key="course.id" :draggable="draggable"
+                        @dragstart="draggable && onDragStart($event, course.id)"
+                        @dragover="draggable && onDragOver($event, course.id)"
+                        @drop="draggable && $event.preventDefault()"
+                        @dragend="draggable && onDragEnd()"
+                        class="op-row group flex items-center gap-3">
+
+                        <div v-if="draggable" class="-my-1 flex shrink-0 flex-col items-center">
                             <button type="button" @click.stop.prevent="moveCourse(idx, -1)" :disabled="idx === 0"
                                 :aria-label="`Move ${course.code} up`"
                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
@@ -655,44 +691,7 @@ function persistOrder() {
                             </button>
                         </div>
 
-                        <Link :href="courseUrl(course.slug)" class="min-w-0 flex-1" @click.stop>
-                            <div class="flex items-center gap-2">
-                                <p class="min-w-0 truncate text-[15px] font-bold tracking-tight text-ink">{{ course.code }}</p>
-                                <span v-if="course.new_count > 0"
-                                    class="shrink-0 rounded-full bg-neon/10 px-2 py-0.5 text-[11px] font-semibold text-neon"
-                                    :title="`${course.new_count} added since you last opened this course`">
-                                    {{ course.new_count }} new
-                                </span>
-                            </div>
-                            <p v-if="course.title !== course.code" class="mt-0.5 text-[13px] text-muted">{{ course.title }}</p>
-                            <span v-if="isOwner && course.materials_count === 0"
-                                @click.stop.prevent="router.visit(courseUrl(course.slug) + '#add-file')"
-                                class="mt-2 inline-flex h-11 items-center gap-1.5 rounded-full bg-neon/15 pl-3 pr-3.5 text-[13px] font-semibold text-neon sm:h-8">
-                                <svg aria-hidden="true" class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg>
-                                Add the first file
-                            </span>
-                            <p v-if="course.materials_count > 0" class="mt-1 text-[12px] tabular-nums text-muted">
-                                {{ plural(course.materials_count, 'file') }}<template v-if="course.materials_max_created_at"> · updated {{ timeAgo(course.materials_max_created_at) }}</template>
-                            </p>
-                            <p v-else-if="!isOwner" class="mt-1 text-[12px] text-muted">No files yet</p>
-                        </Link>
-
-                        <svg v-if="!isOwner" aria-hidden="true"
-                            class="mt-1 size-4 shrink-0 text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-neon"
-                            viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M8 6l4 4-4 4" />
-                        </svg>
-
-                        <button v-if="isOwner" type="button" @click.stop.prevent="openEdit(course)"
-                            :aria-label="`Edit ${course.code}`"
-                            class="mt-0.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-neon focus:opacity-100 sm:size-auto sm:p-1.5 sm:opacity-0 sm:group-hover:opacity-100">
-                            <svg class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                                stroke-width="1.7">
-                                <path d="M13.5 3.5l3 3L7 16l-4 1 1-4 9.5-9.5z" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                            </svg>
-                        </button>
+                        <CourseRow :course="course" :url="courseUrl(course.slug)" :is-owner="isOwner" @edit="openEdit(course)" />
                     </div>
                 </div>
 
@@ -700,16 +699,33 @@ function persistOrder() {
                     Use the arrows (or drag) to reorder — saved automatically.
                 </p>
 
-                <div v-if="!isOwner" class="mt-6 flex flex-wrap gap-x-5 text-[12px] text-muted">
-                    <p>
-                        Run a class of your own?
-                        <a href="/start" class="inline-flex min-h-11 items-center font-semibold text-neon hover:underline">Make a board</a>
-                    </p>
-                    <p>
-                        Lecturer?
-                        <a href="/lecturers" class="inline-flex min-h-11 items-center font-semibold text-neon hover:underline">How we handle your material</a>
-                    </p>
-                </div>
+                <section v-if="past.length > 0" class="mt-5">
+                    <h2>
+                        <button type="button" @click="togglePast" :disabled="!!search"
+                            :aria-expanded="pastShown" aria-controls="pastCourses"
+                            class="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] font-semibold text-ink enabled:cursor-pointer">
+                            <svg aria-hidden="true" class="size-4 text-muted transition-transform duration-200 motion-reduce:transition-none"
+                                :class="{ 'rotate-90': pastShown }" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M8 6l4 4-4 4" />
+                            </svg>
+                            <span>Past courses <span class="font-normal tabular-nums text-muted">· {{ past.length }}</span></span>
+                            <span v-if="pastNew > 0 && !pastShown"
+                                class="ml-1 rounded-full badge-new px-2 text-[11px] font-semibold leading-5 text-neon">{{ pastNew }} new</span>
+                        </button>
+                    </h2>
+                    <Transition name="unfold" :css="pastUnfolds">
+                        <div v-show="pastShown" id="pastCourses" class="unfold">
+                            <div class="min-h-0">
+                                <div class="op-card op-courses op-courses-wide mt-1">
+                                    <div v-for="course in past" :key="course.id" class="op-row group flex items-center gap-3">
+                                        <CourseRow :course="course" :url="courseUrl(course.slug)" :is-owner="isOwner" @edit="openEdit(course)" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </Transition>
+                </section>
 
                 <aside v-if="showFeedback" aria-label="Feedback"
                     class="op-card op-card-quiet mt-6 flex items-start gap-3 px-4 py-3.5">
@@ -737,11 +753,11 @@ function persistOrder() {
             </button>
 
             <template v-if="isOwner">
+                <PopUp>
                 <div v-if="sheet" v-modal-focus class="fixed inset-0 z-40" role="dialog" aria-modal="true"
                     :aria-label="editing ? 'Edit course' : 'New course'">
-                    <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="sheet = false"></div>
-                    <div class="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-surface px-5 py-6 shadow-xl
-                                transition-transform duration-200 sm:px-6" style="transform: translateX(0)">
+                    <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="sheet = false"></div>
+                    <div class="pop-panel pop-side absolute right-0 top-0 flex h-full w-full max-w-md flex-col overflow-y-auto overscroll-contain bg-surface px-5 py-6 shadow-xl sm:px-6">
                         <div class="mb-1.5 flex items-start justify-between">
                             <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-muted">{{ editing ? 'Edit course' : 'New course' }}</h2>
                             <button type="button" @click="sheet = false" aria-label="Close"
@@ -790,7 +806,18 @@ function persistOrder() {
                                 {{ editing ? 'Save changes' : 'Create course' }}
                             </button>
                         </form>
-                        <section v-if="editing" class="mt-auto border-t border-sky pt-6">
+                        <section v-if="editing" class="mt-7 border-t border-sky pt-6">
+                            <h3 class="text-[14px] font-semibold text-ink">{{ editing.past ? 'This is a past course' : 'Finished with this course?' }}</h3>
+                            <p class="mt-1 text-[12px] text-muted">
+                                <template v-if="editing.past">Move it back to list it with your current courses, for everyone.</template>
+                                <template v-else>It goes into a folded list at the bottom of the board, for everyone. Its files and links keep working, and you can move it back.</template>
+                            </p>
+                            <button type="button" @click="setPast(!editing.past)" :disabled="movingPast"
+                                class="op-pill op-press mt-3 inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold text-ink transition disabled:opacity-60 sm:min-h-9">
+                                {{ editing.past ? 'Move back to current courses' : 'Move to past courses' }}
+                            </button>
+                        </section>
+                        <section v-if="editing" class="mt-7 border-t border-sky pt-6">
                             <h3 class="text-[14px] font-semibold text-ink">Delete course</h3>
                             <p class="mt-1 text-[12px] text-muted">
                                 <template v-if="editing.materials_count > 0">Removes it and {{ editing.materials_count === 1 ? 'its file' : `its ${editing.materials_count} files` }}, for everyone. This can’t be undone.</template>
@@ -803,11 +830,13 @@ function persistOrder() {
                         </section>
                     </div>
                 </div>
+                </PopUp>
 
+                <PopUp>
                 <div v-if="settingsOpen" v-modal-focus class="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Board settings">
-                    <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="settingsOpen = false"></div>
+                    <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="settingsOpen = false"></div>
                     <div :style="settingsLift"
-                        class="absolute inset-x-0 bottom-0 flex max-h-[90vh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-surface px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl
+                        class="pop-panel pop-side-wide absolute inset-x-0 bottom-0 flex max-h-[90vh] flex-col overflow-y-auto overscroll-contain rounded-t-2xl bg-surface px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl
                                sm:inset-x-auto sm:right-0 sm:top-0 sm:h-full sm:max-h-none sm:w-full sm:max-w-md sm:rounded-none sm:px-6 sm:py-6">
                         <div aria-hidden="true" class="mx-auto mb-2 h-1 w-10 shrink-0 rounded-full bg-muted/30 sm:hidden"></div>
                         <div class="-mt-1.5 mb-3.5 flex items-center justify-between">
@@ -937,12 +966,14 @@ function persistOrder() {
                         </section>
                     </div>
                 </div>
+                </PopUp>
             </template>
 
+            <PopUp>
             <div v-if="confirmingExit" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-labelledby="exitTitle" aria-describedby="exitDesc">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingExit = false"></div>
-                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingExit = false"></div>
+                <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <button type="button" @click="confirmingExit = false" aria-label="Close"
                             class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
@@ -965,11 +996,13 @@ function persistOrder() {
                     </div>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="confirmingDelete" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-labelledby="deleteTitle" aria-describedby="deleteDesc">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingDelete = false"></div>
-                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingDelete = false"></div>
+                <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div aria-hidden="true" class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 id="deleteTitle" class="text-[15px] font-semibold text-ink">Delete "{{ workspace.name }}"?</h2>
                     <p id="deleteDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
@@ -996,11 +1029,13 @@ function persistOrder() {
                     </form>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="confirmingCourseDelete && editing" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-labelledby="courseDeleteTitle" aria-describedby="courseDeleteDesc">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingCourseDelete = false"></div>
-                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingCourseDelete = false"></div>
+                <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div aria-hidden="true" class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 id="courseDeleteTitle" class="text-[15px] font-semibold text-ink">Delete “{{ editing.code }}”?</h2>
                     <p id="courseDeleteDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
@@ -1030,11 +1065,13 @@ function persistOrder() {
                     </form>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="confirmingReset" v-modal-focus class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-labelledby="resetTitle" aria-describedby="resetDesc">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingReset = false"></div>
-                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingReset = false"></div>
+                <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <button type="button" @click="confirmingReset = false" aria-label="Close"
                             class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
@@ -1057,10 +1094,12 @@ function persistOrder() {
                     </div>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="qrOpen" v-modal-focus class="fixed inset-0 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Board QR code">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="qrOpen = false"></div>
-                <div class="relative flex w-full max-w-xs flex-col items-center rounded-2xl bg-surface px-6 pb-6 pt-11 shadow-xl">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="qrOpen = false"></div>
+                <div class="pop-panel pop-center relative flex w-full max-w-xs flex-col items-center rounded-2xl bg-surface px-6 pb-6 pt-11 shadow-xl">
                     <button type="button" @click="qrOpen = false" aria-label="Close"
                         class="op-press absolute right-3 top-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
                         <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
@@ -1086,53 +1125,53 @@ function persistOrder() {
                     </Link>
                 </div>
             </div>
+            </PopUp>
 
             <template v-if="!isOwner">
-                <div class="op-card mt-10 overflow-hidden">
-                    <h2>
+                <div class="mt-6 flex flex-wrap gap-x-5 text-[12px] text-muted">
+                    <p v-if="totalCourses > 0">
+                        Run a class of your own?
+                        <a href="/start" class="inline-flex min-h-11 items-center font-semibold text-neon hover:underline">Make a board</a>
+                    </p>
+                    <p>
+                        Owner?
                         <button type="button" @click="unlockOpen = !unlockOpen"
-                            class="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-sky/30"
-                            :aria-expanded="unlockOpen" aria-controls="unlockPanel">
-                            <span class="flex flex-col">
-                                <span class="text-[13px] font-semibold text-ink">Manage this board</span>
-                                <span v-if="!unlockOpen" class="text-[12px] text-muted">Owner? Unlock to add courses and settings.</span>
-                            </span>
-                            <svg aria-hidden="true"
-                                class="size-4 shrink-0 text-muted transition-transform duration-200"
-                                :class="unlockOpen ? '-rotate-180' : ''"
-                                viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="m6 9 6 6 6-6" />
-                            </svg>
-                        </button>
-                    </h2>
-                    <div v-if="unlockOpen" id="unlockPanel" class="px-4 pb-4 pt-1">
-                        <label for="ownerInput" class="block text-[13px] font-semibold text-ink">
-                            Owner secret or link
-                            <span class="font-normal text-muted">— either works</span>
-                        </label>
-                        <form @submit.prevent="unlockOwner" class="mt-2 flex flex-col gap-2 sm:flex-row">
-                            <input id="ownerInput" ref="ownerField" type="text" v-model="unlockForm.ownerInput" autocomplete="off"
-                                autocapitalize="off" spellcheck="false"
-                                aria-describedby="ownerInputNote"
-                                :aria-invalid="!!errors.ownerInput"
-                                class="min-w-0 flex-1 rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[13px] text-ink shadow-inner placeholder:text-muted">
-                            <button type="submit" :disabled="unlockForm.processing"
-                                class="op-press w-full min-h-11 shrink-0 cursor-pointer rounded-full bg-neon px-5 text-[13px] font-semibold text-white disabled:opacity-60 sm:w-auto">
-                                {{ unlockForm.processing ? 'Unlocking…' : 'Unlock' }}
-                            </button>
-                        </form>
-                        <p v-if="errors.ownerInput" role="alert"
-                           class="mt-2 text-[12px] font-medium text-danger">{{ errors.ownerInput[0] }}</p>
-                        <p id="ownerInputNote" class="mt-2 text-[11px] text-muted">
-                            Goes only to this board · SlipNote never asks for it by email.
-                        </p>
-                        <Link v-if="recoveryAvailable" :href="recoveryUrl()"
-                            class="mt-1 inline-flex min-h-11 items-center text-[12px] font-semibold text-neon hover:underline sm:min-h-0">
-                            Lost your owner link? Recover it
-                        </Link>
-                    </div>
+                            :aria-expanded="unlockOpen" aria-controls="unlockPanel"
+                            class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-neon hover:underline">Unlock this board</button>
+                    </p>
                 </div>
+                <Transition name="unfold" :css="tapped" @after-enter="showUnlockPanel">
+                <div v-if="unlockOpen" id="unlockPanel" class="unfold">
+                <div class="min-h-0">
+                <div class="op-card mt-2 p-4">
+                    <label for="ownerInput" class="block text-[13px] font-semibold text-ink">
+                        Owner secret or link
+                        <span class="font-normal text-muted">— either works</span>
+                    </label>
+                    <form @submit.prevent="unlockOwner" class="mt-2 flex flex-col gap-2 sm:flex-row">
+                        <input id="ownerInput" ref="ownerField" type="text" v-model="unlockForm.ownerInput" autocomplete="off"
+                            autocapitalize="off" spellcheck="false"
+                            aria-describedby="ownerInputNote"
+                            :aria-invalid="!!errors.ownerInput"
+                            class="min-w-0 flex-1 rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[13px] text-ink shadow-inner placeholder:text-muted">
+                        <button type="submit" :disabled="unlockForm.processing"
+                            class="op-press w-full min-h-11 shrink-0 cursor-pointer rounded-full bg-neon px-5 text-[13px] font-semibold text-white disabled:opacity-60 sm:w-auto">
+                            {{ unlockForm.processing ? 'Unlocking…' : 'Unlock' }}
+                        </button>
+                    </form>
+                    <p v-if="errors.ownerInput" role="alert"
+                       class="mt-2 text-[12px] font-medium text-danger">{{ errors.ownerInput[0] }}</p>
+                    <p id="ownerInputNote" class="mt-2 text-[11px] text-muted">
+                        Goes only to this board · SlipNote never asks for it by email.
+                    </p>
+                    <Link v-if="recoveryAvailable" :href="recoveryUrl()"
+                        class="mt-1 inline-flex min-h-11 items-center text-[12px] font-semibold text-neon hover:underline sm:min-h-0">
+                        Lost your owner link? Recover it
+                    </Link>
+                </div>
+                </div>
+                </div>
+                </Transition>
             </template>
 
             <div v-if="storageUsed > 0 && storagePct < 90 && (isOwner || storagePct >= 75)"

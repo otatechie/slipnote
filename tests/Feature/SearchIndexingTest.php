@@ -24,10 +24,14 @@ class SearchIndexingTest extends TestCase
 
     public function test_the_public_pages_stay_indexable(): void
     {
-        foreach (['/', '/privacy', '/terms', '/lecturers'] as $path) {
+        foreach (['/', '/privacy', '/terms', '/lecturers', '/schools'] as $path) {
             $this->get($path)
                 ->assertOk()
                 ->assertHeaderMissing('X-Robots-Tag');
+
+            // The header is no use if crawlers are told to stay away.
+            $this->assertStringContainsString("\nAllow: {$path}$\n", file_get_contents(public_path('robots.txt')));
+            $this->assertStringContainsString('<loc>https://slipnote.co'.rtrim($path, '/').'</loc>', file_get_contents(public_path('sitemap.xml')));
         }
     }
 
@@ -92,7 +96,7 @@ class SearchIndexingTest extends TestCase
         // must still be in the HTML, not fetched on open, or search loses it.
         $this->get('/')
             ->assertOk()
-            ->assertSeeInOrder(['<details', 'Is SlipNote free?', 'there is no limit on how many classmates use it'], false)
+            ->assertSeeInOrder(['<details', 'Who can see the files on a board?', 'a link can be passed on'], false)
             ->assertSeeInOrder(['What if I lose my owner link?', 'Add a recovery email on the board'], false);
     }
 

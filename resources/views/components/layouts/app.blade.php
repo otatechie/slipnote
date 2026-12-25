@@ -34,8 +34,7 @@
         })()
     </script>
     {{ $head ?? '' }}
-    <link rel="preload" href="{{ Vite::asset('resources/fonts/Allo-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="{{ Vite::asset('resources/fonts/Allo-SemiBold.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="{{ Vite::asset('resources/fonts/Inter-Latin.woff2') }}" as="font" type="font/woff2" crossorigin>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="m-0 bg-base font-sans text-ink">
@@ -58,13 +57,7 @@
                 $newTab = '<svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="sr-only">(opens in a new tab)</span>';
             @endphp
             <div class="mx-auto flex max-w-5xl flex-col items-center gap-3 px-5 sm:px-6 lg:flex-row lg:justify-between lg:gap-8">
-                <p class="order-2 flex flex-wrap items-center justify-center gap-x-1.5 text-[13px] text-muted lg:order-1">
-                    <span>&copy; {{ date('Y') }} SlipNote</span>
-                    <span aria-hidden="true" class="text-muted/60">·</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        Made with <svg aria-hidden="true" class="size-3.5 fill-none stroke-current text-teal" viewBox="0 0 20 20" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17.25C10 17.25 2 12 2 6.5A4.5 4.5 0 0 1 10 3.914 4.5 4.5 0 0 1 18 6.5C18 12 10 17.25 10 17.25Z"/></svg> for classes
-                    </span>
-                </p>
+                <p class="order-2 text-[13px] text-muted lg:order-1">&copy; {{ date('Y') }} SlipNote</p>
 
                 {{-- Links break in groups, never one at a time, so a narrow phone gets two even rows. --}}
                 <nav aria-label="Footer" class="order-1 flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-5 lg:order-2">

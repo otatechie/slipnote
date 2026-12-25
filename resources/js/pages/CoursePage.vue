@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3'
 import AppLayout from '@/components/AppLayout.vue'
+import PopUp from '@/components/PopUp.vue'
 import FlashNotice from '@/components/FlashNotice.vue'
 import { shrinkImage } from '@/components/shrinkImage.js'
 import { useSecretFlash } from '@/components/secretFlash'
@@ -98,9 +99,6 @@ function visitFilter(path) {
     })
 }
 
-const singleSection = computed(() =>
-    Object.values(props.sectionCounts ?? {}).filter((n) => n > 0).length === 1)
-
 const materialsBySection = computed(() => {
     const map = {}
     for (const key of Object.keys(props.sections)) {
@@ -157,6 +155,12 @@ const isFiltered = computed(() => localSearch.value.trim() !== '')
 // Hard per-file limit, mirrors the server's `max:25600` (KB) upload rule.
 const MAX_FILE_BYTES = 25 * 1024 * 1024
 const maxFileMb = Math.round(MAX_FILE_BYTES / 1048576)
+
+// The last character stays with the new-tab icon, so the icon never wraps onto
+// a line of its own. Only a plain one: an emoji can be several characters long.
+function splitEnd(name) {
+    return /[\w)\]]$/.test(name) ? [name.slice(0, -1), name.slice(-1)] : [name, '']
+}
 
 // Names like Week4_Renal_Notes_FINAL_v2 have no spaces, so on a phone they
 // broke mid-word. Offer a wrap after each _ and each . (not "2.1"-style dots).
@@ -225,15 +229,33 @@ const uploadForm = useForm({
     files: [],
 })
 
+const addButton = ref(null)
+// Someone on a keyboard wants the form, not the trip: it opens and shuts at
+// once. A click made with a key (or by a screen reader) has a detail of 0.
+const unfolds = ref(true)
+function setUploadOpen(open, e) {
+    unfolds.value = e.detail > 0
+    uploadOpen.value = open
+}
+function showUploadForm() {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('add-file')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' })
+}
 watch(uploadOpen, (v) => {
-    if (v) {
-        nextTick(() => {
-            const el = document.getElementById('add-file')
-            const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' })
-        })
-    }
+    if (!v) { dropProblem.value = ''; return }
+    nextTick(() => {
+        // The button that opened the form is gone, so its focus moves into the form.
+        if (document.activeElement === document.body) document.getElementById('ufile')?.focus({ preventScroll: true })
+        showUploadForm()
+    })
 })
+// The form took the focus with it when it closed. Without the animation this
+// runs before the button is back on the page, hence the tick.
+function afterUploadClosed() {
+    nextTick(() => {
+        if (document.activeElement === document.body) addButton.value?.focus({ preventScroll: true })
+    })
+}
 
 // Open if hash or has errors
 if (props.canUpload && (window.location.hash === '#add-file' || (errors.value && Object.keys(errors.value).length > 0))) {
@@ -246,10 +268,59 @@ function openOnHash() {
 onMounted(() => window.addEventListener('hashchange', openOnHash))
 onBeforeUnmount(() => window.removeEventListener('hashchange', openOnHash))
 
-async function onFileChange(e) {
+function onFileChange(e) {
     const picked = Array.from(e.target.files)
     e.target.value = ''
+    dropProblem.value = ''
+    addFiles(picked)
+}
 
+// The picker only offers these types; a drop can bring anything, folders included.
+const FILE_TYPES = ['pdf', 'docx', 'pptx', 'png', 'jpg', 'jpeg']
+const dropping = ref(false)
+const dropProblem = ref('')
+const bringsFiles = (e) => Array.from(e.dataTransfer?.types ?? []).includes('Files')
+
+function onDropOver(e) {
+    if (!bringsFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = uploadForm.processing ? 'none' : 'copy'
+    dropping.value = !uploadForm.processing
+}
+function onDropLeave(e) {
+    if (!e.currentTarget.contains(e.relatedTarget)) dropping.value = false
+}
+function onDropFiles(e) {
+    dropping.value = false
+    if (!bringsFiles(e)) return
+    e.preventDefault()
+    if (uploadForm.processing) return
+    const all = Array.from(e.dataTransfer.files)
+    const good = all.filter((f) => FILE_TYPES.includes(f.name.split('.').pop().toLowerCase()))
+    const refused = all.filter((f) => !good.includes(f))
+    dropProblem.value = refused.length === 0 ? ''
+        : (refused.length === 1 ? `“${refused[0].name}” wasn’t added.` : `${refused.length} files weren’t added.`)
+            + ' Use PDF, Word (.docx), PowerPoint (.pptx) or an image.'
+    addFiles(good)
+}
+
+// A file let go just outside the form makes the browser open it in place of
+// the page, and everything filled in goes with it.
+function stopStrayDrop(e) {
+    if (!uploadOpen.value || e.defaultPrevented || !bringsFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'none'
+}
+onMounted(() => {
+    window.addEventListener('dragover', stopStrayDrop)
+    window.addEventListener('drop', stopStrayDrop)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('dragover', stopStrayDrop)
+    window.removeEventListener('drop', stopStrayDrop)
+})
+
+async function addFiles(picked) {
     const fresh = picked.filter((f) => !pickedKeys.has(f.name + ':' + f.size))
     fresh.forEach((f) => pickedKeys.add(f.name + ':' + f.size))
     preparing.value += fresh.length
@@ -444,7 +515,7 @@ watch(anyModalOpen, (open) => {
             const root = modalRef.value
             if (!root) return
             const items = focusables(root)
-            ;(items.find(el => el.matches('input[type=radio]:checked')) ?? items[0] ?? root).focus()
+            ;(items.find(el => el.matches('input[type=radio]:checked')) ?? items[0] ?? root).focus({ preventScroll: true })
         })
     } else {
         lastFocused?.focus?.()
@@ -608,7 +679,7 @@ watch(() => props.materials, () => { selected.value = [] })
                     <h1 ref="courseHeading" tabindex="-1" class="op-title truncate text-[1.6rem] font-bold text-ink outline-none sm:text-[1.85rem]">{{ course.code }}</h1>
                     <p v-if="course.title !== course.code" class="mt-0.5 truncate text-[14px] text-muted">{{ course.title }}</p>
                 </div>
-                <button v-if="canUpload && !storageFull && resultCount > 0" type="button" @click="uploadOpen = true"
+                <button v-if="canUpload && !storageFull && resultCount > 0 && !uploadOpen" ref="addButton" type="button" @click="setUploadOpen(true, $event)"
                         class="op-press hidden h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex sm:h-9">
                     <span class="text-base leading-none">+</span> Add file
                 </button>
@@ -672,7 +743,7 @@ watch(() => props.materials, () => { selected.value = [] })
                             <button type="button" @click="confirmingUndo = true"
                                     class="-my-3 inline-flex min-h-11 cursor-pointer items-center font-semibold text-ink underline decoration-muted/50 underline-offset-2 hover:decoration-ink sm:my-0 sm:min-h-0">Undo upload</button>
                         </div>
-                        <button v-if="canUpload && !storageFull && !uploadOpen" type="button" @click="uploadOpen = true"
+                        <button v-if="canUpload && !storageFull && !uploadOpen" type="button" @click="setUploadOpen(true, $event)"
                                 class="-my-3 mt-0.5 inline-flex min-h-11 cursor-pointer items-center gap-1 text-[13px] font-semibold text-neon hover:underline sm:my-0 sm:mt-1 sm:min-h-0">
                             <span class="text-base leading-none">+</span> Add more files
                         </button>
@@ -696,7 +767,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 </div>
             </div>
 
-            <section v-if="canUpload" id="add-file" class="scroll-mt-6" :class="uploadOpen || storageFull ? 'mb-5' : ''">
+            <section v-if="canUpload" id="add-file" class="scroll-mt-6" :class="storageFull ? 'mb-5' : ''">
                 <div v-if="storageFull" class="rounded-2xl border border-danger/30 bg-danger/5 px-6 py-5 text-center">
                     <p class="text-[14px] font-semibold text-danger">This board is full</p>
                     <p class="mt-1 text-[13px] text-danger">
@@ -705,7 +776,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 </div>
 
                 <template v-else>
-                    <button v-if="!uploadOpen && resultCount > 0" type="button" @click="uploadOpen = true"
+                    <button v-if="!uploadOpen && resultCount > 0" type="button" @click="setUploadOpen(true, $event)"
                             @focus="onFabFocus" @blur="onFabBlur"
                             :class="fabShown ? '' : 'invisible translate-y-24 opacity-0'"
                             class="fixed bottom-5 right-5 z-20 inline-flex h-12 cursor-pointer items-center gap-1.5 rounded-full bg-neon pl-4 pr-5 text-[15px] font-semibold text-white shadow-lg transition-all duration-200 hover:brightness-125 motion-reduce:transition-none sm:hidden">
@@ -713,11 +784,15 @@ watch(() => props.materials, () => { selected.value = [] })
                         Add file
                     </button>
 
-                    <div v-if="uploadOpen"
-                         class="op-card px-4 py-5 sm:px-6">
-                        <div class="mb-3.5 flex items-center justify-between">
-                            <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-muted">Add files</h2>
-                            <button type="button" @click="uploadOpen = false"
+                    <!-- Scrolled again once open: only then is its full height known. -->
+                    <Transition name="unfold" :css="unfolds" @after-enter="showUploadForm" @after-leave="afterUploadClosed">
+                    <div v-if="uploadOpen" class="unfold">
+                    <div class="min-h-0 pb-5">
+                    <div @dragover="onDropOver" @dragleave="onDropLeave" @drop="onDropFiles"
+                         class="op-card px-4 pb-5 pt-3 sm:px-6">
+                        <div class="mb-2 flex items-center justify-between">
+                            <h2 class="text-[16px] font-bold tracking-tight text-ink">Add files</h2>
+                            <button type="button" @click="setUploadOpen(false, $event)"
                                     aria-label="Close"
                                     class="op-press -mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
                                 <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none"
@@ -738,19 +813,17 @@ watch(() => props.materials, () => { selected.value = [] })
                             </div>
 
                             <div>
-                                <span class="mb-1.5 block text-[13px] font-semibold text-ink">
-                                    Files
-                                </span>
                                 <input id="ufile" type="file" multiple @change="onFileChange"
                                        accept=".pdf,.docx,.pptx,.png,.jpg,.jpeg"
                                        :aria-invalid="!!errors.files" class="sr-only">
                                 <label for="ufile"
-                                       class="op-press flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-muted/50 px-4 py-4 text-center transition hover:bg-sky/30">
+                                       class="op-press flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed px-4 py-4 text-center transition hover:bg-sky/30"
+                                       :class="dropping ? 'border-neon bg-neon/10' : 'border-muted/50'">
                                     <span class="inline-flex items-center gap-1.5 text-[14px] font-semibold text-neon">
                                         <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
                                             <path d="M10 4v12M4 10h12"/>
                                         </svg>
-                                        {{ uploadForm.files.length > 0 ? 'Add more files' : 'Choose files' }}
+                                        <span>{{ uploadForm.files.length > 0 ? 'Add more files' : 'Choose files' }}<span class="hidden pointer-fine:inline"> or drop them here</span></span>
                                     </span>
                                     <span class="text-xs text-muted">PDF, Word, PowerPoint, image · max {{ maxFileMb }}&nbsp;MB</span>
                                 </label>
@@ -783,6 +856,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                     </ul>
                                 </div>
                                 <span v-if="errors.files" role="alert" class="mt-1.5 block text-[13px] text-danger">{{ errors.files[0] }}</span>
+                                <span v-if="dropProblem" role="alert" class="mt-1.5 block wrap-break-word text-[13px] text-danger">{{ dropProblem }}</span>
                                 <span v-if="perFileError" role="alert" class="mt-1.5 block text-[13px] text-danger">{{ perFileError }}</span>
                             </div>
 
@@ -790,8 +864,8 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <legend class="mb-1.5 text-[13px] font-semibold text-ink">Section</legend>
                                 <div class="flex flex-wrap gap-1.5">
                                     <label v-for="(label, key) in sections" :key="key"
-                                           class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition sm:min-h-9"
-                                           :class="uploadForm.section === key ? 'bg-neon text-white' : 'bg-base text-muted hover:text-ink'">
+                                           class="op-pill op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition sm:min-h-9"
+                                           :class="uploadForm.section === key ? 'op-choice-on text-neon' : 'text-ink'">
                                         <input type="radio" name="usection" :value="key" v-model="uploadForm.section" class="sr-only">
                                         {{ label }}
                                     </label>
@@ -844,6 +918,9 @@ watch(() => props.materials, () => { selected.value = [] })
                             </p>
                         </form>
                     </div>
+                    </div>
+                    </div>
+                    </Transition>
                 </template>
             </section>
 
@@ -864,15 +941,22 @@ watch(() => props.materials, () => { selected.value = [] })
                            :placeholder="isPhone ? `Search ${resultCount} files…` : `Search ${resultCount} files by name…`"
                            aria-label="Search files by name"
                            class="op-pill box-border w-full min-w-0 flex-1 appearance-none rounded-xl border border-sky bg-surface px-3.5 py-2.5 text-[14px] font-medium text-ink shadow-sm placeholder:font-normal placeholder:text-muted">
+                    <!-- As on the board: on a phone, an icon the size of a button with the real select under it. -->
                     <div class="relative shrink-0">
                         <select v-model="localSort" aria-label="Sort files"
-                                class="op-pill box-border appearance-none rounded-xl border border-sky bg-surface py-2.5 pl-3.5 pr-9 text-[14px] font-medium text-ink shadow-sm sm:pr-10">
-                            <option v-if="arranged" value="board">Board order</option>
-                            <option value="newest">Newest first</option>
-                            <option value="oldest">Oldest first</option>
-                            <option value="az">A–Z</option>
+                                class="op-pill box-border h-full w-11 cursor-pointer appearance-none rounded-xl border border-sky bg-surface px-0 py-2.5 text-[14px] font-medium text-transparent shadow-sm sm:h-auto sm:w-auto sm:pl-3.5 sm:pr-10 sm:text-ink">
+                            <option v-if="arranged" value="board" class="text-ink">Board order</option>
+                            <option value="newest" class="text-ink">Newest first</option>
+                            <option value="oldest" class="text-ink">Oldest first</option>
+                            <option value="az" class="text-ink">A–Z</option>
                         </select>
-                        <svg class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted sm:right-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden"
+                             :class="localSort === (arranged ? 'board' : 'newest') ? 'text-muted' : 'text-neon'"
+                             viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6.5 4v12M3.5 13l3 3 3-3M13.5 16V4M10.5 7l3-3 3 3" />
+                        </svg>
+                        <svg aria-hidden="true" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-4 -translate-y-1/2 text-muted sm:block" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
                     </div>
@@ -901,7 +985,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 <p v-else class="mx-auto mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">
                     Files for <span class="font-semibold text-ink">{{ course.code }}</span> are added by the board's owner. Check back soon.
                 </p>
-                <button v-if="canUpload" type="button" @click="uploadOpen = true"
+                <button v-if="canUpload" type="button" @click="setUploadOpen(true, $event)"
                         class="op-press mt-5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
                     <span class="text-lg leading-none">+</span> Add the first file
                 </button>
@@ -947,11 +1031,9 @@ watch(() => props.materials, () => { selected.value = [] })
 
             <template v-for="(label, key) in sections" :key="key">
                 <template v-if="materialsBySection[key]?.length > 0">
-                    <section :id="'sec-' + key" tabindex="-1" class="op-card mb-4 scroll-mt-4 outline-none sm:scroll-mt-36">
-                        <div v-if="!singleSection || sectionCounts[key] > 1"
-                             class="flex items-center gap-3 px-4 pb-1 pt-3 sm:px-5"
-                             :class="singleSection ? 'justify-end' : 'justify-between'">
-                            <h2 class="text-[14px] font-semibold text-ink" :class="singleSection ? 'sr-only' : ''">
+                    <section :id="'sec-' + key" tabindex="-1" class="op-card op-compact mb-4 scroll-mt-4 outline-none sm:scroll-mt-36">
+                        <div class="flex min-h-11 items-center justify-between gap-3 px-[0.85rem] pt-0.5 sm:min-h-0 sm:px-5 sm:pb-1 sm:pt-3">
+                            <h2 class="text-[14px] font-semibold text-ink">
                                 {{ label }} <span class="font-normal text-muted">· {{ sectionCounts[key] ?? 0 }}</span>
                             </h2>
                             <a v-if="sectionCounts[key] > 1" :href="sectionZipUrl(key)"
@@ -959,7 +1041,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <svg aria-hidden="true" class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" />
                                 </svg>
-                                Download all ({{ sectionCounts[key] }})
+                                <span>Download all<span class="sr-only"> {{ label }}, {{ sectionCounts[key] }} files</span></span>
                             </a>
                         </div>
                         <div v-for="(material, idx) in visibleMaterials(key)" :key="material.id" :data-material="material.id"
@@ -1009,12 +1091,9 @@ watch(() => props.materials, () => { selected.value = [] })
                                     <a v-if="material.preview_url" :href="material.preview_url"
                                        target="_blank" rel="noopener"
                                        :title="`Preview ${material.displayName} (opens in a new tab)`"
-                                       class="flex items-center gap-1 text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline">
-                                        <span class="line-clamp-2 wrap-anywhere sm:truncate"><template v-for="(part, i) in wrapPoints(material.displayName)" :key="i"><wbr v-if="i > 0">{{ part }}</template></span>
-                                        <svg aria-hidden="true" class="size-3.5 shrink-0 self-start text-muted mt-1" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                       class="line-clamp-3 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline"><template v-for="(part, i) in wrapPoints(splitEnd(material.displayName)[0])" :key="i"><wbr v-if="i > 0">{{ part }}</template><span class="whitespace-nowrap">{{ splitEnd(material.displayName)[1] }}<svg aria-hidden="true" class="ml-1 inline size-3.5 align-[-2px] text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                                             <path d="M8 5H5v10h10v-3M12 4h4v4M16 4l-7 7" />
-                                        </svg>
-                                    </a>
+                                        </svg></span></a>
                                     <a v-else-if="material.download_url" :href="material.download_url"
                                        class="line-clamp-2 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline sm:block sm:truncate"><template v-for="(part, i) in wrapPoints(material.displayName)" :key="i"><wbr v-if="i > 0">{{ part }}</template></a>
                                     <span v-else class="block truncate text-[15px] font-semibold text-ink">
@@ -1023,7 +1102,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                     </div>
                                     </div>
                                     <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] text-muted">
-                                        <span v-if="material.is_new" class="shrink-0 rounded-full bg-neon/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.06em] text-neon">New</span>
+                                        <span v-if="material.is_new" class="shrink-0 rounded-full badge-new px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.06em] text-neon">New</span>
                                         <!-- A long name gives way first; the type and size stay readable. -->
                                         <span v-if="material.uploader_name" class="min-w-0 truncate">{{ material.uploader_name }}</span>
                                         <span class="shrink-0"><template v-if="material.uploader_name">· </template>{{ material.created_at_human }}<template v-if="material.file_size"> · <span class="sm:hidden">{{ material.fileTypeLabel }}&nbsp;</span>{{ fileSize(material.file_size) }}</template></span>
@@ -1085,8 +1164,8 @@ watch(() => props.materials, () => { selected.value = [] })
                                     </div>
                                 </details>
                                 <a v-if="!selecting && !reordering && material.download_url" :href="material.download_url"
-                                   aria-label="Download" title="Download"
-                                   class="op-pill op-press flex size-10 items-center justify-center gap-1.5 rounded-full border border-sky bg-base text-ink transition hover:bg-sky/40 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2">
+                                   :aria-label="`Download ${material.displayName}`" title="Download"
+                                   class="op-soft op-press flex size-10 items-center justify-center gap-1.5 rounded-full text-ink transition sm:h-auto sm:w-auto sm:px-3.5 sm:py-2">
                                     <svg aria-hidden="true" class="size-4 sm:hidden" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" />
                                     </svg>
@@ -1102,12 +1181,13 @@ watch(() => props.materials, () => { selected.value = [] })
                 </template>
             </template>
 
+            <PopUp>
             <div v-if="reportTarget" ref="modalRef" tabindex="-1" @keydown="trapTab"
                  class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-label="Report file"
                  @keydown.escape.window="reportTarget = null">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="reportTarget = null"></div>
-                <div class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="reportTarget = null"></div>
+                <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 class="text-[15px] font-bold text-ink">Report this file</h2>
                     <p class="mt-1 wrap-break-word text-[13px] text-muted">{{ reportTarget.displayName }}</p>
@@ -1153,14 +1233,16 @@ watch(() => props.materials, () => { selected.value = [] })
                     <p class="mt-3 text-[11px] text-muted">Goes to the site operator for review. Files aren't removed automatically.</p>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="editTarget" ref="modalRef" tabindex="-1" @keydown="trapTab"
                  class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-labelledby="editTitle"
                  @keydown.escape.window="editTarget = null">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="editTarget = null"></div>
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="editTarget = null"></div>
                 <form @submit.prevent="submitEdit"
-                      class="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                      class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 id="editTitle" class="text-[15px] font-bold text-ink">Edit file</h2>
 
@@ -1168,8 +1250,8 @@ watch(() => props.materials, () => { selected.value = [] })
                         <legend class="mb-1.5 text-[13px] font-semibold text-ink">Section</legend>
                         <div class="flex flex-wrap gap-1.5">
                             <label v-for="(label, key) in sections" :key="key"
-                                   class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition sm:min-h-9"
-                                   :class="editSection === key ? 'bg-neon text-white' : 'bg-base text-muted hover:text-ink'">
+                                   class="op-pill op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold transition sm:min-h-9"
+                                   :class="editSection === key ? 'op-choice-on text-neon' : 'text-ink'">
                                 <input type="radio" name="esection" :value="key" v-model="editSection" class="sr-only">
                                 {{ label }}
                             </label>
@@ -1197,13 +1279,15 @@ watch(() => props.materials, () => { selected.value = [] })
                     </div>
                 </form>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="confirmingUndo" ref="modalRef" tabindex="-1" @keydown="trapTab"
                  class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-label="Undo upload"
                  @keydown.escape.window="confirmingUndo = false">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingUndo = false"></div>
-                <div class="relative w-full max-w-md rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingUndo = false"></div>
+                <div class="pop-panel relative w-full max-w-md rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 class="text-[15px] font-bold text-ink">Undo this upload?</h2>
                     <p class="mt-1 text-[13px] text-muted">{{ undo.undoBatch ? `All ${undo.undoBatch.tokens.length} files` : 'The file' }} will be removed from the board. This can't be undone.</p>
@@ -1218,13 +1302,15 @@ watch(() => props.materials, () => { selected.value = [] })
                     </div>
                 </div>
             </div>
+            </PopUp>
 
+            <PopUp>
             <div v-if="deleteTarget" ref="modalRef" tabindex="-1" @keydown="trapTab"
                  class="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
                  role="dialog" aria-modal="true" aria-label="Confirm removal"
                  @keydown.escape.window="deleteTarget = null">
-                <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="deleteTarget = null"></div>
-                <div class="relative w-full max-w-md rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
+                <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="deleteTarget = null"></div>
+                <div class="pop-panel relative w-full max-w-md rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 class="text-[15px] font-bold text-ink">{{ deleteTarget.title }}</h2>
                     <p v-if="deleteTarget.label" class="mt-1 text-[13px] text-muted">{{ deleteTarget.label }}</p>
@@ -1242,6 +1328,7 @@ watch(() => props.materials, () => { selected.value = [] })
                     </div>
                 </div>
             </div>
+            </PopUp>
         </div>
         <FlashNotice :below-sticky-bar="resultCount > 6" />
     </AppLayout>

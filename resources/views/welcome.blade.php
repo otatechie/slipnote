@@ -49,7 +49,12 @@
                     <a href="#how" class="hidden rounded-full px-3 py-2 text-[14px] font-medium text-muted hover:text-ink sm:inline-flex">How it works</a>
                     <a href="#features" class="hidden rounded-full px-3 py-2 text-[14px] font-medium text-muted hover:text-ink sm:inline-flex">Compare</a>
                     <a href="#faq" class="hidden rounded-full px-3 py-2 text-[14px] font-medium text-muted hover:text-ink md:inline-flex">Questions</a>
-                    <a href="{{ route('start') }}" class="op-press ml-1 inline-flex min-h-10 items-center rounded-full bg-neon px-4 text-[14px] font-semibold text-white sm:ml-2">
+                    {{-- On phones the hero's own Create button is on the same screen, so the bar takes
+                         people who already have a board. --}}
+                    <a href="{{ route('start', ['open' => 1]) }}" class="op-press inline-flex min-h-11 items-center rounded-full px-4 text-[14px] font-semibold text-neon sm:hidden">
+                        Open a board
+                    </a>
+                    <a href="{{ route('start') }}" class="op-press ml-2 hidden min-h-10 items-center rounded-full bg-neon px-4 text-[14px] font-semibold text-white sm:inline-flex">
                         Create a board
                     </a>
                 </nav>
@@ -67,16 +72,32 @@
                         <p class="mt-5 max-w-xl text-balance text-[17px] leading-7 text-muted sm:text-[18px] sm:leading-8">
                             A free board for your class, sorted by course. No account needed.
                         </p>
-                        <div class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3 sm:mt-8">
-                            <a href="{{ route('start') }}" class="op-press inline-flex min-h-12 items-center justify-center rounded-full bg-neon px-6 text-[16px] font-semibold text-white">
-                                Create a board
-                            </a>
-                            <a href="#how" class="inline-flex min-h-12 items-center text-[15px] font-semibold text-neon underline-offset-4 hover:underline">
-                                See how it works
-                            </a>
-                        </div>
-                        <p class="mt-4 text-[14px] text-muted">
-                            Already have a board? <a href="{{ route('start') }}" class="font-medium text-ink underline decoration-muted/50 underline-offset-4 hover:decoration-ink">Open one here</a>.
+                        {{-- The first step, here: Start opens with the name filled in, and the owner link
+                             and its warnings stay there. Left empty, it opens Start as the button always did. --}}
+                        <form action="{{ route('start') }}" method="get" class="mt-7 max-w-lg sm:mt-8">
+                            <label for="hero-name" class="mb-1.5 block text-[14px] font-semibold text-ink">Name your class</label>
+                            <div class="flex flex-col gap-2.5 sm:flex-row">
+                                <input id="hero-name" name="name" type="text" maxlength="60" autocomplete="off"
+                                       placeholder="e.g. ECON Level 200"
+                                       class="min-h-12 w-full min-w-0 flex-1 rounded-full border border-muted/50 bg-surface px-5 text-[16px] text-ink placeholder:text-muted">
+                                <button type="submit" class="op-press inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-neon px-6 text-[16px] font-semibold text-white">
+                                    Create a board
+                                </button>
+                            </div>
+                        </form>
+                        <p class="mt-2">
+                            @if (filled(config('noteshare.demo_board')))
+                                <a href="{{ route('demo') }}" class="inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-neon underline-offset-4 hover:underline">
+                                    See an example board <span aria-hidden="true">→</span>
+                                </a>
+                            @else
+                                <a href="#how" class="inline-flex min-h-11 items-center text-[15px] font-semibold text-neon underline-offset-4 hover:underline">
+                                    See how it works
+                                </a>
+                            @endif
+                        </p>
+                        <p class="hidden text-[14px] text-muted sm:block">
+                            Already have a board? <a href="{{ route('start', ['open' => 1]) }}" class="font-medium text-ink underline decoration-muted/50 underline-offset-4 hover:decoration-ink">Open one here</a>.
                         </p>
                     </div>
 
@@ -141,76 +162,23 @@
                 </div>
             </section>
 
-            @php $howHost = $heroHost; @endphp
             <section id="how" class="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-14">
-                <div class="mx-auto grid max-w-5xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
-                    <div>
-                        <h2 class="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[32px]">How it works</h2>
-                        <p class="mt-2 max-w-sm text-[16px] leading-7 text-muted">One person sets the board up. Everyone else only needs the link.</p>
+                <div class="mx-auto max-w-5xl">
+                    <h2 class="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[32px]">How it works</h2>
+                    <p class="mt-2 text-[16px] leading-7 text-muted">One person sets the board up. Everyone else only needs the link.</p>
 
-                        {{-- What a course looks like once the class has used it for a few weeks. --}}
-                        <figure role="img" aria-label="A course page on a board: ECON 201 Microeconomics, with files under Notes, Slides and Past papers."
-                                class="mt-6 w-full max-w-sm overflow-hidden rounded-2xl bg-surface">
-                            <div class="flex items-center justify-between gap-3 px-4 pb-2.5 pt-3.5">
-                                <div class="min-w-0">
-                                    <p class="text-[11px] font-semibold text-muted">ECON Level 200</p>
-                                    <p class="truncate text-[15px] font-bold tracking-tight text-ink">ECON 201 <span class="font-medium text-muted">Microeconomics</span></p>
-                                </div>
-                                <span class="shrink-0 rounded-full bg-teal/10 px-2 py-0.5 text-[10px] font-semibold text-teal">14 files</span>
-                            </div>
-                            {{-- Mirrors a real course page: section order, type badge (tablet up, as there) and
-                                 who · when · size, with the type before the size on phones, where the badge is hidden. --}}
-                            @foreach ([
-                                ['Notes', [['Ama’s notes, weeks 1–3', 'PDF', '2h ago', '640 KB']]],
-                                ['Slides', [['Week 3 — Elasticity', 'PPTX', '2d ago', '4.1 MB']]],
-                                ['Past papers', [['2024 end of semester', 'PDF', '3w ago', '1.2 MB']]],
-                            ] as [$section, $files])
-                                <div class="border-t border-sky/70">
-                                    <p class="px-4 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">{{ $section }}</p>
-                                    @foreach ($files as [$name, $type, $meta, $size])
-                                        <div class="flex items-start gap-2.5 px-4 py-1.5">
-                                            <span class="mt-[2px] hidden w-9 shrink-0 rounded-[5px] bg-sky/40 py-px text-center text-[9px] font-semibold uppercase leading-4 tracking-wide text-muted sm:inline-block">{{ $type }}</span>
-                                            <div class="min-w-0 flex-1">
-                                                <p class="truncate text-[12.5px] font-medium text-ink">{{ $name }}</p>
-                                                <p class="truncate text-[10.5px] tabular-nums text-muted">{{ $meta }} · <span class="sm:hidden">{{ $type }}&nbsp;</span>{{ $size }}</p>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endforeach
-                        </figure>
-                        @if (filled(config('noteshare.demo_board')))
-                            <p class="mt-3 text-[14px] text-muted">
-                                <a href="{{ route('demo') }}" class="inline-flex items-center gap-1 font-semibold text-neon underline-offset-4 hover:underline">
-                                    Try an example board <span aria-hidden="true">→</span>
-                                </a>
-                            </p>
-                        @endif
-                    </div>
-
-                    <ol>
+                    {{-- Words only: the chat above is the page's one picture, and the example board shows the rest. --}}
+                    <ol class="mt-8 grid gap-7 sm:mt-10 sm:grid-cols-3 sm:gap-8 lg:gap-12">
                         @foreach ([
-                            ['link', 'Name the board', 'Name it after your class, like ECON Level 200 or Year 9 Science. You get two links: the board’s link, and a private owner link to keep safe.'],
-                            ['courses', 'Add your courses', 'Add a course for each subject, like ECON 201 or Biology. Each gets a place for notes, slides and past papers.'],
-                            ['share', 'Share the link', 'Post the board’s link in your WhatsApp group or show its QR code in class. Classmates can read, download and add files.'],
-                        ] as $i => [$kind, $title, $body])
-                            <li class="relative flex gap-5 {{ $loop->last ? '' : 'pb-10' }}">
-                                @unless ($loop->last)
-                                    <span aria-hidden="true" class="absolute bottom-1 left-[17.5px] top-12 w-px bg-sky"></span>
-                                @endunless
+                            ['Name your class', 'You get two links: one to share, and a private owner link to keep safe.'],
+                            ['Add your courses', 'Like ECON 201 or Biology, each with notes, slides and past papers.'],
+                            ['Share the link', 'Post it in your group chat, or show its QR code in class.'],
+                        ] as $i => [$title, $body])
+                            <li class="flex gap-4 sm:flex-col">
                                 <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-[14px] font-semibold text-ink ring-1 ring-sky">{{ $i + 1 }}</span>
-                                <div class="pt-1">
+                                <div class="min-w-0 pt-1 sm:pt-0">
                                     <h3 class="text-[17px] font-semibold text-ink">{{ $title }}</h3>
-                                    <p class="mt-1.5 max-w-md text-[15px] leading-6 text-muted">{{ $body }}</p>
-
-                                    @if ($kind === 'share')
-                                        <div aria-hidden="true" class="mt-3">
-                                            <div class="inline-flex max-w-full items-center gap-3 rounded-xl bg-surface py-2 pl-3 pr-2 shadow-[0_1px_2px_rgba(16,24,40,0.06)]">
-                                                <span class="truncate text-[13px] text-muted">{{ $howHost }}/<span class="font-medium text-ink">econ-level-200-k7q2xm</span></span>
-                                                <svg class="size-8 shrink-0 text-ink" viewBox="0 0 21 21" fill="currentColor"><path d="M0 0h7v7H0zM2 2v3h3V2zM14 0h7v7h-7zm2 2v3h3V2zM0 14h7v7H0zm2 2v3h3v-3zM9 0h2v2H9zm0 3h3v3H9zm4 5h3v2h-3zm-4 1h2v3H9zm0 4h3v2H9zm5 1h2v2h-2zm3-1h4v2h-4zM9 17h2v4H9zm3 0h2v2h-2zm3 2h6v2h-6zm0-4h2v2h-2zM0 9h2v3H0zm3 0h3v2H3zm15 0h3v3h-3z"/></svg>
-                                            </div>
-                                        </div>
-                                    @endif
+                                    <p class="mt-1 text-[15px] leading-6 text-muted">{{ $body }}</p>
                                 </div>
                             </li>
                         @endforeach
@@ -224,14 +192,15 @@
                     ['name' => 'SlipNote', 'short' => 'SlipNote', 'pick' => true],
                     ['name' => 'Google Drive', 'short' => 'Drive', 'pick' => false],
                 ];
-                // [task, [[state, note], ...]] with state yes | no | part.
+                // [task, [[state, note], ...], on phones too?] with state yes | no | part.
+                // Phones show the three that make the case; all six took a fifth of the page.
                 $rows = [
-                    ['Find week 3’s slides without scrolling', [['no', null], ['yes', null], ['part', 'If kept tidy']]],
-                    ['Get files shared before you joined', [['no', null], ['yes', null], ['yes', null]]],
-                    ['Download a course’s notes in one go', [['no', null], ['yes', null], ['yes', null]]],
-                    ['See what’s new since you last looked', [['part', 'Messages only'], ['yes', null], ['no', null]]],
-                    ['Let classmates add files without an account', [['yes', null], ['yes', null], ['part', 'Google account']]],
-                    ['Keep files organised without anyone tidying', [['no', null], ['yes', null], ['no', null]]],
+                    ['Find week 3’s slides without scrolling', [['no', null], ['yes', null], ['part', 'If kept tidy']], true],
+                    ['Get files shared before you joined', [['no', null], ['yes', null], ['yes', null]], true],
+                    ['Download a course’s notes in one go', [['no', null], ['yes', null], ['yes', null]], false],
+                    ['See what’s new since you last looked', [['part', 'Messages only'], ['yes', null], ['no', null]], false],
+                    ['Let classmates add files without an account', [['yes', null], ['yes', null], ['part', 'Google account']], true],
+                    ['Keep files organised without anyone tidying', [['no', null], ['yes', null], ['no', null]], false],
                 ];
                 // Blue only in SlipNote's column, so that column reads as one stripe; a yes
                 // elsewhere is still a yes, in grey, so it doesn't outweigh the blue.
@@ -263,16 +232,18 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($rows as $r => [$task, $cells])
+                            @foreach ($rows as $r => [$task, $cells, $onPhones])
                                 @php $last = $r === count($rows) - 1; @endphp
                                 {{-- On phones each task is a block: its name, then its three answers, each
                                      labelled with its tool. --}}
-                                <tr class="sm:hidden">
-                                    <th scope="colgroup" colspan="3" class="px-0 pb-2 text-left text-[15px] font-medium leading-6 text-ink {{ $r > 0 ? 'pt-6' : 'pt-0' }}">{{ $task }}</th>
-                                </tr>
+                                @if ($onPhones)
+                                    <tr class="sm:hidden">
+                                        <th scope="colgroup" colspan="3" class="px-0 pb-2 text-left text-[15px] font-medium leading-6 text-ink {{ $r > 0 ? 'pt-6' : 'pt-0' }}">{{ $task }}</th>
+                                    </tr>
+                                @endif
                                 {{-- A hairline between desktop rows carries the eye from the task to the last column. --}}
                                 @php $rule = $r > 0 ? ' sm:border-t sm:border-sky/70' : ''; @endphp
-                                <tr>
+                                <tr @class(['hidden sm:table-row' => ! $onPhones])>
                                     <th scope="row" class="hidden py-3.5 pr-4 align-top text-[15px] font-normal leading-6 text-ink sm:table-cell{{ $rule }}">{{ $task }}</th>
                                     @foreach ($cells as $i => [$state, $note])
                                         @php $pick = $columns[$i]['pick']; @endphp
@@ -297,23 +268,19 @@
                     ? rtrim(rtrim(number_format($capBytes / 1_073_741_824, 1), '0'), '.').' GB'
                     : (int) round($capBytes / 1_048_576).' MB';
                 $faqs = [
-                    ['Is SlipNote free?', 'Yes, for every class.', 'Anyone can make a board, and there is no limit on how many classmates use it.'],
-                    ['Do my classmates need an account?', 'No.', 'Nobody does, including you. Anyone with the link can open the board, download files and add files.'],
                     ['Can I stop others adding files?', 'Yes.', 'The owner can lock uploads so only they add files. Everyone else can still open and download. Teachers and lecturers running a board for a class they teach usually do this.'],
                     ['Is it only for universities?', 'No.', 'Teachers use it too: one board per class, a course for each subject, and uploads locked so only they add files. Their students just need the link.', ['Want one space for your whole school? Talk to us.', route('schools').'#ask']],
                     ['Who can see the files on a board?', 'Anyone with the link.', 'Boards are hidden from search engines and the links cannot be guessed, but a link can be passed on. Don’t upload anything you wouldn’t want a stranger to read.'],
                     ['What files can I upload?', 'PDF, Word, PowerPoint and images (PNG or JPG), up to 25 MB each.', "A board holds up to {$capLabel} in all. Deleting old files frees the space."],
                     ['Who can delete a file?', 'The person who uploaded it, and whoever set up the board.', 'After you upload, you can delete your file from the same phone or computer for 30 days. The person who set up the board can remove any file with their owner link. Everyone else can only read and add.'],
                     ['What if I lose my owner link?', 'We can email you a new one.', 'Add a recovery email on the board while you still have the owner link. Without one, the board stays up but can’t be managed.'],
-                    ['What does SlipNote collect about me?', 'Almost nothing.', 'No accounts, no advertising and no tracking of individuals. It keeps the files you upload and a daily count of visits by country. The privacy page lists everything.'],
                 ];
                 $askWhatsApp = config('noteshare.feedback_whatsapp');
                 $askEmail = config('noteshare.feedback_email');
                 $askEmail = is_string($askEmail) && filter_var($askEmail, FILTER_VALIDATE_EMAIL) ? $askEmail : null;
             @endphp
             <section id="faq" class="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-14">
-                {{-- Laid out like "How it works" on desktop: heading and help on the left, questions
-                     on the right. On phones the help line comes after the questions, as read. --}}
+                {{-- On desktop: heading and help on the left, questions on the right. On phones the help line comes after the questions, as read. --}}
                 <div class="mx-auto grid max-w-5xl lg:grid-cols-[0.8fr_1.2fr] lg:grid-rows-[auto_1fr] lg:gap-x-16">
                     <h2 class="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[32px] lg:col-start-1 lg:row-start-1">Questions</h2>
 

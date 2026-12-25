@@ -52,7 +52,10 @@ class OperatorTest extends TestCase
     {
         $this->get(route('operator.dashboard'))
             ->assertOk()
-            ->assertSee('Operator secret', false);
+            ->assertSee('Operator secret', false)
+            ->assertSee('type="password"', false)
+            // Nothing for a stranger about what's behind it.
+            ->assertDontSee('Reports, boards');
     }
 
     public function test_wrong_secret_is_rejected(): void
@@ -74,7 +77,8 @@ class OperatorTest extends TestCase
             ->assertOk()
             ->assertSee('MATH 251')   // course code leads the title so rows distinguish
             ->assertSee('spam')       // the report reason
-            ->assertSee('Review file', false)
+            // Why, then where from, then the file itself ahead of the decision.
+            ->assertSeeInOrder(['“spam”', 'Test Workspace', '>Open</a>', '>Dismiss</button>', '>Remove</button>'], false)
             ->assertSee('Test Workspace', false)
             ->assertSee(route('course.show', ['workspace' => $this->workspace->slug, 'slug' => 'math-251']), false);
     }
@@ -86,7 +90,7 @@ class OperatorTest extends TestCase
             ->assertOk()
             ->assertSee(route('operator.dashboard', ['tab' => 'boards']), false)
             ->assertSee(route('courses.index', ['workspace' => $this->workspace->slug]), false)
-            ->assertDontSee('Review file', false);
+            ->assertDontSee('>Open</a>', false);
     }
 
     public function test_the_boards_tab_pages_through_every_board(): void
@@ -136,7 +140,7 @@ class OperatorTest extends TestCase
         $this->actingInWorkspace($large);
         Course::create(['code' => 'BIG 1', 'title' => 'Big', 'slug' => 'big-1'])
             ->materials()->create(['section' => 'notes', 'original_filename' => 'big.pdf',
-                'stored_path' => 'materials/big.pdf', 'download_token' => 'dl-big', 'file_size' => 900_000_000]);
+                'stored_path' => 'materials/big.pdf', 'download_token' => 'dl-big', 'file_size' => 5 * 1_048_576]);
 
         $first = fn (?string $sort) => $this->withSession($session)
             ->get(route('operator.dashboard', array_filter(['tab' => 'boards', 'sort' => $sort, 'empty' => 1])))
@@ -148,9 +152,13 @@ class OperatorTest extends TestCase
         $this->assertSame('Large Board', $first('largest'));
         $this->assertSame('Visited Board', $first('nonsense'));
 
-        $this->withSession($session)->get(route('operator.dashboard', ['tab' => 'boards', 'empty' => 1]))
-            ->assertSee('9 visits')
-            ->assertSee('most visited first (30 days)');
+        // Beside the visits goes what the list is sorted by, and nothing it isn't.
+        $page = fn (?string $sort) => $this->withSession($session)
+            ->get(route('operator.dashboard', array_filter(['tab' => 'boards', 'sort' => $sort, 'empty' => 1])))->assertOk();
+        $page(null)->assertSee('9 visits')->assertSee('most visited first (30 days)')
+            ->assertDontSee('>5.0 MB</span>', false)->assertDontSee('>made ', false);
+        $page('newest')->assertSee('>made ', false)->assertDontSee('>5.0 MB</span>', false);
+        $page('largest')->assertSee('>5.0 MB</span>', false)->assertDontSee('>made ', false);
     }
 
     public function test_the_active_tile_counts_boards_classmates_opened_this_week(): void
@@ -171,7 +179,7 @@ class OperatorTest extends TestCase
         $this->assertTrue($stats['tracking_started']);
     }
 
-    public function test_a_board_with_files_but_no_visitors_says_so_and_is_faded(): void
+    public function test_a_board_with_files_but_no_visitors_says_so_and_is_greyed(): void
     {
         $session = ['operator_fp' => hash('sha256', 'op-secret')];
         [$shared] = Workspace::provision('Shared Board');
@@ -197,9 +205,11 @@ class OperatorTest extends TestCase
         $sharedRow = $row('Shared Board');
         $unsharedRow = $row('Unshared Board');
         $this->assertStringContainsString('4 visits', $sharedRow);
-        $this->assertStringNotContainsString('op-faded', $sharedRow);
+        $this->assertStringContainsString('tracking-tight text-ink', $sharedRow);
         $this->assertStringContainsString('no visitors in 30 days', $unsharedRow);
-        $this->assertStringContainsString('op-faded', $unsharedRow);
+        // Only the name goes grey; the details stay readable.
+        $this->assertStringContainsString('tracking-tight text-muted', $unsharedRow);
+        $this->assertStringNotContainsString('op-faded', $unsharedRow);
         // Shared first, however new the unshared one is.
         $this->assertLessThan(strpos($html, 'Unshared Board'), strpos($html, 'Shared Board'));
     }
@@ -229,14 +239,13 @@ class OperatorTest extends TestCase
         $start = strpos($html, 'Grade 5 English') - 500;
         $row = substr($html, $start, strpos($html, '<details', $start) - $start);
 
-        $this->assertStringContainsString('made 5 days ago', $row);
-        $this->assertStringContainsString('last file 2 days ago', $row);
+        $this->assertStringNotContainsString('made 5 days ago', $row);
+        $this->assertStringNotContainsString('last file', $row);
         $this->assertStringContainsString('Saudi Arabia', $row);
         $this->assertStringNotContainsString('Nigeria', $row);
         $this->assertStringContainsString('owner uploads only', $row);
         $this->assertStringContainsString('via kwame', $row);
-        $this->assertStringContainsString('2 suggestions', $row);
-        $this->assertStringContainsString('can be emailed', $row);
+        $this->assertStringContainsString('2 messages', $row);
         $this->assertStringNotContainsString('teacher@example.com', $html);
     }
 
@@ -260,6 +269,13 @@ class OperatorTest extends TestCase
                 );
             }
         }
+    }
+
+    public function test_a_reported_board_links_to_the_reports(): void
+    {
+        $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
+            ->get(route('operator.dashboard', ['tab' => 'boards']))->assertOk()
+            ->assertSeeInOrder(['<a href="'.route('operator.dashboard').'" class="relative', '1 reported</a>'], false);
     }
 
     public function test_a_board_row_shows_its_share_of_the_storage_limit(): void
@@ -287,11 +303,13 @@ class OperatorTest extends TestCase
             return substr($html, $start, strpos($html, '<details', $start) - $start);
         };
 
-        $this->assertStringContainsString('5.0 MB · 50%', $row('Roomy Board'));
+        // Only said once it's worth acting on.
+        $this->assertStringNotContainsString('5.0 MB', $row('Roomy Board'));
+        $this->assertStringNotContainsString('50%', $row('Roomy Board'));
         $this->assertStringNotContainsString('text-amber-600', $row('Roomy Board'));
-        $this->assertStringContainsString('8.5 MB · 85%', $row('Nearly Full Board'));
+        $this->assertStringContainsString('8.5 MB · 85% full', $row('Nearly Full Board'));
         $this->assertStringContainsString('text-amber-600', $row('Nearly Full Board'));
-        $this->assertStringContainsString('10.0 MB · 100%', $row('Full Board'));
+        $this->assertStringContainsString('10.0 MB · 100% full', $row('Full Board'));
         $this->assertStringContainsString('text-danger', $row('Full Board'));
     }
 
@@ -370,11 +388,13 @@ class OperatorTest extends TestCase
         Storage::disk('local')->assertExists($this->material->stored_path);
 
         $boards = $this->withSession($session)->get(route('operator.dashboard', ['tab' => 'boards']))->assertOk();
-        $boards->assertDontSee('Test Workspace</a>', false);
+        // The only board there is, so the way to it can't depend on others being listed.
+        $boards->assertDontSee('Test Workspace</a>', false)->assertSee('See 1 archived board');
         $this->get(route('operator.dashboard', ['tab' => 'boards', 'sort' => 'archived']))
-            ->assertOk()->assertSee('Test Workspace')->assertSee('Unarchive board');
+            ->assertOk()->assertSee('Test Workspace')->assertSee('Unarchive board')
+            ->assertSee('Back to all boards')->assertDontSee('with files');
         $this->get(route('operator.dashboard', ['tab' => 'boards', 'q' => 'Test Workspace']))
-            ->assertOk()->assertSee('Archived');
+            ->assertOk()->assertSee('>archived ', false);
 
         // The operator can still look, but not change anything.
         $this->withSession($session)->get('/'.$slug)->assertOk();
@@ -385,6 +405,9 @@ class OperatorTest extends TestCase
         $this->flushSession();
         $this->get('/'.$slug)->assertOk();
         $this->get($download)->assertOk();
+
+        $this->withSession($session)->get(route('operator.dashboard', ['tab' => 'boards']))
+            ->assertOk()->assertDontSee('archived board');
     }
 
     public function test_the_archived_page_is_slipnotes_own(): void
@@ -424,17 +447,20 @@ class OperatorTest extends TestCase
 
         $session = ['operator_fp' => hash('sha256', 'op-secret')];
 
-        // "At a glance" lives on the landing tab only.
+        // The counts are about boards, so they sit there and not above the reports.
         $this->withSession($session)
             ->get(route('operator.dashboard'))
             ->assertOk()
-            ->assertSee('With files', false)
-            ->assertSee('of 2 boards', false);
+            ->assertSee('“spam”')
+            // Nothing serious, so the one list needs no heading.
+            ->assertDontSee('Other reports')
+            ->assertDontSee('At a glance');
 
         // Empty boards are hidden from the list by default, one tap away.
         $this->withSession($session)
             ->get(route('operator.dashboard', ['tab' => 'boards']))
             ->assertOk()
+            ->assertSeeInOrder(['At a glance', '>2</strong> boards', 'Find a board by name', 'of 1 with files'], false)
             ->assertDontSee('Made And Left')
             ->assertSee('Show 1 empty board');
 
@@ -444,8 +470,7 @@ class OperatorTest extends TestCase
             ->assertSee('Made And Left')
             ->assertSee('Nothing added yet', false)
             ->assertSee('Hide empty boards')
-            ->assertDontSee('0 courses', false)
-            ->assertDontSee('With files', false);
+            ->assertDontSee('0 courses', false);
 
         // A search finds any board, empty or not.
         $this->withSession($session)
@@ -480,11 +505,23 @@ class OperatorTest extends TestCase
         Storage::disk('local')->assertMissing($path);
     }
 
+    public function test_one_file_is_dismissed_without_a_pop_up_and_removing_starts_on_cancel(): void
+    {
+        $html = $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
+            ->get(route('operator.dashboard'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('action="'.route('operator.dismiss', $this->material->id).'"', $html);
+        $this->assertStringNotContainsString('id="dismiss-'.$this->material->id.'"', $html);
+        $this->assertMatchesRegularExpression('/id="remove-'.$this->material->id.'".*?data-dialog-close autofocus.*?<\/dialog>/s', $html);
+    }
+
     public function test_operator_can_dismiss_reports_without_deleting_the_file(): void
     {
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->post(route('operator.dismiss', $this->material->id))
             ->assertRedirect(route('operator.dashboard'));
+        // Nothing asked first, so the way back is offered straight after.
+        $this->get(route('operator.dashboard'))->assertSee('Reports dismissed. The file stays up.')->assertSee('Undo “');
 
         $this->assertSame(1, Material::count());          // file stays
         $this->assertSame(0, $this->material->reports()->count()); // reports cleared
@@ -529,6 +566,20 @@ class OperatorTest extends TestCase
         $this->assertLessThan(strpos($html, '“spam”'), strpos($html, 'Other reports'));
         // The reason picked and the reporter's note are told apart.
         $this->assertStringContainsString('<span class="font-medium text-ink">Inappropriate or offensive</span> “A face on page two.”', $html);
+    }
+
+    public function test_a_report_count_shows_only_when_some_came_without_a_reason(): void
+    {
+        $session = ['operator_fp' => hash('sha256', 'op-secret')];
+        $this->material->reports()->create(['reason' => 'Not my notes / wrong file']);
+
+        // "+1 more" already says there are two.
+        $this->withSession($session)->get(route('operator.dashboard'))->assertOk()
+            ->assertSee('+1 more')->assertDontSee('2 reports');
+
+        $this->material->reports()->create(['reason' => null]);
+        $this->withSession($session)->get(route('operator.dashboard'))->assertOk()
+            ->assertSee('+1 more')->assertSee('3 reports');
     }
 
     public function test_a_report_reason_splits_into_the_reason_picked_and_the_note(): void
@@ -648,6 +699,11 @@ class OperatorTest extends TestCase
             ->assertSee('MAIL_MAILER=log')
             ->assertSee('reports only reach the log')
             ->assertSee('TRUSTED_PROXIES doesn&#039;t list', false);
+
+        // Said once, on the tab you land on.
+        foreach (['boards', 'visitors', 'suggestions', 'ambassadors'] as $tab) {
+            $this->get(route('operator.dashboard', ['tab' => $tab]))->assertOk()->assertDontSee('Fix in .env');
+        }
     }
 
     public function test_a_well_set_up_deployment_shows_no_setup_warnings(): void

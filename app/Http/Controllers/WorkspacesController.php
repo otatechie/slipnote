@@ -34,8 +34,12 @@ class WorkspacesController extends Controller
             ])
             ->values();
 
+        // Typed on the home page; the form still checks it when it's sent.
+        $name = $request->query('name');
+
         return Inertia::render('WorkspacesLanding', [
             'recent' => $list,
+            'name' => is_string($name) ? mb_substr(trim($name), 0, 60) : '',
             // This list only holds boards this device has owned: three or more
             // is a teacher running several classes, who is who /schools is for.
             'severalBoards' => $list->count() >= self::SEVERAL_BOARDS,
@@ -53,10 +57,14 @@ class WorkspacesController extends Controller
     {
         $rlKey = 'workspace_create:'.ClientKey::of($request);
         if (RateLimiter::tooManyAttempts($rlKey, 10)) {
-            return back()->withErrors(['name' => 'Too many workspaces created from here recently. Try again later.']);
+            return back()->withErrors(['name' => 'Too many boards created from here recently. Try again later.']);
         }
 
-        $data = $request->validate(['name' => 'required|string|min:2|max:60']);
+        $data = $request->validate(['name' => 'required|string|min:2|max:60'], [
+            'name.required' => 'Please type your class’s name first.',
+            'name.min' => 'Use at least 2 characters.',
+            'name.max' => 'That’s too long. Keep it to 60 characters.',
+        ]);
         $clean = strip_tags($data['name']);
         $slug = Str::slug($clean);
 
@@ -106,7 +114,8 @@ class WorkspacesController extends Controller
             return back()->withErrors(['openLink' => "That link doesn't match a board. Check you copied all of it."]);
         }
 
-        return redirect()->route('courses.index', ['workspace' => $workspace->slug]);
+        // The same box, asked for by someone who has lost their owner link.
+        return redirect()->route($request->boolean('recover') ? 'workspace.recover' : 'courses.index', ['workspace' => $workspace->slug]);
     }
 
     /** "https://slipnote.co/econ-200-k7q2m9/c/x", "slipnote.co/econ-200-k7q2m9" or "econ-200-k7q2m9". */

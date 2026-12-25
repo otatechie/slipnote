@@ -9,6 +9,7 @@ Allow: /$
 Allow: /privacy$
 Allow: /terms$
 Allow: /lecturers$
+Allow: /schools$
 Allow: /llms.txt$
 Allow: /og.png$
 Allow: /sitemap.xml$

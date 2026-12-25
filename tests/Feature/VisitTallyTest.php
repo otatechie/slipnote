@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Support\VisitTally;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\DB;
@@ -153,7 +154,7 @@ class VisitTallyTest extends TestCase
 
     // --- Operator view ---
 
-    public function test_the_visitors_tab_shows_countries_sources_and_boards(): void
+    public function test_the_visitors_tab_shows_countries_and_sources(): void
     {
         config(['noteshare.operator_secret' => 'op-secret']);
         DB::table('visit_tallies')->insert([
@@ -166,12 +167,25 @@ class VisitTallyTest extends TestCase
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->get(route('operator.dashboard', ['tab' => 'visitors']))
             ->assertOk()
-            ->assertSee('9 arrivals')
+            ->assertSee('9 visits')
             ->assertSee('Saudi Arabia')
             ->assertSee('Ghana')
-            ->assertSee('google')
-            ->assertSee('Test Workspace')
+            ->assertSee('Google')
+            // The note explains only what's in the list.
+            ->assertSee('“Direct” is a typed link')
+            ->assertDontSee('“Other” came by')
+            // The boards are on the Boards tab, most visited first; not listed twice.
+            ->assertDontSee('Test Workspace')
             ->assertDontSee('old-site.example');
+    }
+
+    public function test_sources_are_written_the_way_their_names_are(): void
+    {
+        $names = ['whatsapp' => 'WhatsApp', 'chatgpt' => 'ChatGPT', 'google' => 'Google', 'x' => 'X', 'direct' => 'Direct', 'moodle.example.edu' => 'moodle.example.edu'];
+
+        foreach ($names as $source => $label) {
+            $this->assertSame($label, VisitTally::sourceLabel($source));
+        }
     }
 
     public function test_the_visitors_tab_explains_an_empty_count(): void
@@ -181,6 +195,6 @@ class VisitTallyTest extends TestCase
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
             ->get(route('operator.dashboard', ['tab' => 'visitors']))
             ->assertOk()
-            ->assertSee('No arrivals counted yet');
+            ->assertSee('No visits counted yet');
     }
 }

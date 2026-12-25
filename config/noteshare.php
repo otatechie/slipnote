@@ -57,6 +57,6 @@ return [
     'feedback_email' => env('FEEDBACK_EMAIL', env('CONTACT_EMAIL')),
 
     // Shown atop Privacy and Terms; bump when the wording materially changes.
-    'legal_updated' => '2026-11-24',
+    'legal_updated' => '2026-12-25',
 
 ];

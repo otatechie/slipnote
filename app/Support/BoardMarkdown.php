@@ -17,6 +17,8 @@ class BoardMarkdown
     /** @param  Collection<int, Course>  $courses  with materials_count */
     public static function board(Workspace $workspace, Collection $courses): string
     {
+        [$past, $current] = $courses->partition(fn (Course $course) => $course->past_at !== null);
+
         $out = [
             '# '.Markdown::escape($workspace->name),
             '',
@@ -26,19 +28,32 @@ class BoardMarkdown
             '',
         ];
 
-        if ($courses->isEmpty()) {
-            $out[] = 'No courses yet.';
+        if ($current->isEmpty()) {
+            $out[] = $past->isEmpty() ? 'No courses yet.' : 'No current courses.';
         }
-        foreach ($courses as $course) {
-            $count = (int) $course->materials_count;
-            $out[] = '- ['.Markdown::escape(self::courseName($course)).']('.self::courseUrl($workspace, $course).') · '
-                .($count === 0 ? 'no files yet' : ($count === 1 ? '1 file' : "{$count} files"));
+        foreach ($current as $course) {
+            $out[] = self::courseLine($workspace, $course);
+        }
+
+        if ($past->isNotEmpty()) {
+            array_push($out, '', '## Past courses', '');
+            foreach ($past as $course) {
+                $out[] = self::courseLine($workspace, $course);
+            }
         }
 
         $out[] = '';
         $out[] = 'Open a course’s link the same way to list its files.';
 
         return implode("\n", $out)."\n";
+    }
+
+    private static function courseLine(Workspace $workspace, Course $course): string
+    {
+        $count = (int) $course->materials_count;
+
+        return '- ['.Markdown::escape(self::courseName($course)).']('.self::courseUrl($workspace, $course).') · '
+            .($count === 0 ? 'no files yet' : ($count === 1 ? '1 file' : "{$count} files"));
     }
 
     /** @param  Collection<int, Material>  $materials  in the order the course page shows them */

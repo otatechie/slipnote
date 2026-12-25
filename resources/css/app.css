@@ -6,32 +6,54 @@
 @source '../**/*.js';
 @source '../**/*.vue';
 
-/* Allo 1.2.5 by Josh Puckett, SIL Open Font License 1.1 (resources/fonts/Allo-OFL.txt).
-   Two weights only: font-medium falls back to Regular and font-bold to SemiBold, which
-   look the same at our sizes and halve what a phone downloads. */
+/* Inter by Rasmus Andersson, SIL Open Font License 1.1 (resources/fonts/Inter-OFL.txt).
+   One variable file holds every weight. A phone downloads Latin only; the other two
+   come when a page has such letters (ɛ and ɔ in a name, Greek in a science course), so
+   their ranges leave out the space, which is on every page. */
 @font-face {
-    font-family: 'Allo';
+    font-family: 'Inter';
     font-style: normal;
-    font-weight: 400;
+    font-weight: 100 900;
     font-display: swap;
-    src: url('../fonts/Allo-Regular.woff2') format('woff2');
+    src: url('../fonts/Inter-Latin.woff2') format('woff2');
+    unicode-range:
+        U+0, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301,
+        U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E,
+        U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF;
 }
 @font-face {
-    font-family: 'Allo';
+    font-family: 'Inter';
     font-style: normal;
-    font-weight: 600;
+    font-weight: 100 900;
     font-display: swap;
-    src: url('../fonts/Allo-SemiBold.woff2') format('woff2');
+    src: url('../fonts/Inter-LatinExt.woff2') format('woff2');
+    unicode-range:
+        U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284,
+        U+286-290, U+292-2A4, U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309,
+        U+323, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58,
+        U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF,
+        U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113, U+2C7C, U+2C7F,
+        U+A7FF;
+}
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../fonts/Inter-Greek.woff2') format('woff2');
+    unicode-range:
+        U+374-376, U+37A-37F, U+384-38A, U+38C, U+38E-3A1, U+3A3-3D7, U+3DC-3DD,
+        U+3F0-3F6, U+3F9-3FA, U+3FC-3FF;
 }
 @theme {
-    --font-sans: 'Allo', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
     --color-base: #f3f5fa;       /* page background — cool off-white with a faint blue cast to sit
                                     under the blue accent without a warm clash */
     --color-surface: #ffffff;    /* cards / panels — pure white, lifts cleanly off the page */
     --color-teal: #2450c8;       /* headings + link/accent — deep royal blue, AA on the page (6.0:1) */
-    --color-neon: #3b6ef5;       /* PRIMARY button fill — logo royal blue. White label passes AA
+    --color-neon: #386bf3;       /* PRIMARY button fill — logo royal blue. White label passes AA
                                     (4.6:1) — see .bg-neon.text-white below. */
     --color-sky: #d8e0ef;        /* hairline borders, quiet fills — soft cool blue-grey */
     --color-ink: #1d2128;        /* body text — charcoal */
@@ -52,6 +74,11 @@
     --card-well: #ffffff;
     --card-inner: rgba(16, 24, 40, 0.06);
     --card-highlight: transparent;
+    /* Buttons and fields: a stronger edge than the cards they sit on or beside. */
+    --control-fill: #ffffff;
+    --control-frame: rgba(16, 24, 40, 0.24);
+    --control-soft: #e9edf6;
+    --badge-new: color-mix(in srgb, var(--color-neon) 10%, transparent);
 }
 
 html[data-theme='dark'] {
@@ -70,10 +97,14 @@ html[data-theme='system'][data-system-theme='dark'] {
     --color-ink: #e6e9ec;        /* cool off-white — body text */
     --color-muted: #a7b0bd;      /* blue-grey — secondary text, AA-safe even at /70 */
     --color-danger: #f37c72;     /* coral-red — reads as alarm, separated from the blue accent */
-    --card-frame: rgba(255, 255, 255, 0.08);
-    --card-well: #16181c;
-    --card-inner: rgba(255, 255, 255, 0.06);
+    --card-frame: rgba(255, 255, 255, 0.11);
+    --card-well: #22252a;       /* lighter than the page, so a card sits on it rather than in it */
+    --card-inner: rgba(255, 255, 255, 0.03);
     --card-highlight: rgba(255, 255, 255, 0.05);
+    --control-fill: #2d3138;
+    --control-frame: rgba(255, 255, 255, 0.2);
+    --control-soft: #343942;
+    --badge-new: color-mix(in srgb, var(--color-neon) 18%, transparent);  /* 10% goes grey on a dark card; past 20% the text drops under AA */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -94,10 +125,14 @@ html[data-theme='system'][data-system-theme='dark'] {
         --color-ink: #e6e9ec;        /* cool off-white — body text */
         --color-muted: #a7b0bd;      /* blue-grey — secondary text, AA-safe even at /70 */
         --color-danger: #f37c72;     /* coral-red — reads as alarm, separated from the blue accent */
-        --card-frame: rgba(255, 255, 255, 0.08);
-        --card-well: #16181c;
-        --card-inner: rgba(255, 255, 255, 0.06);
+        --card-frame: rgba(255, 255, 255, 0.11);
+        --card-well: #22252a;       /* lighter than the page, so a card sits on it rather than in it */
+        --card-inner: rgba(255, 255, 255, 0.03);
         --card-highlight: rgba(255, 255, 255, 0.05);
+        --control-fill: #2d3138;
+        --control-frame: rgba(255, 255, 255, 0.2);
+        --control-soft: #343942;
+        --badge-new: color-mix(in srgb, var(--color-neon) 18%, transparent);  /* 10% goes grey on a dark card; past 20% the text drops under AA */
     }
 }
 
@@ -228,23 +263,6 @@ html[data-theme='system'][data-system-theme='dark'] .text-amber-600 {
     line-height: 1.22;
 }
 
-.op-metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1px;
-    overflow: hidden;
-    border: 1px solid var(--op-hairline);
-    border-radius: var(--op-radius);
-    background: var(--op-hairline);
-}
-/* Tighter on phones, where five tiles stack three rows deep. */
-.op-metric {
-    padding: 0.7rem 0.85rem;
-    background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-}
-.op-metric:last-child {
-    grid-column: 1 / -1;
-}
 
 .op-seg {
     display: flex;
@@ -285,15 +303,6 @@ html[data-theme='system'][data-system-theme='dark'] .text-amber-600 {
 }
 
 @media (min-width: 640px) {
-    .op-metrics {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-    .op-metric {
-        padding: 0.95rem 1.05rem;
-    }
-    .op-metric:last-child {
-        grid-column: auto;
-    }
     .op-seg {
         display: inline-flex;
         width: auto;
@@ -320,13 +329,126 @@ html[data-theme='system'][data-system-theme='dark'] .text-amber-600 {
     box-shadow: none;
 }
 
+.badge-new {
+    background-color: var(--badge-new);
+}
+
 .op-pill {
-    background-color: var(--card-well);
-    border: 1px solid var(--card-frame);
+    background-color: var(--control-fill);
+    border: 1px solid var(--control-frame);
     box-shadow: inset 0 1px 0 var(--card-highlight);
 }
 .op-pill:hover {
-    background-color: color-mix(in srgb, var(--card-frame) 50%, transparent);
+    background-color: color-mix(in srgb, var(--color-ink) 7%, var(--control-fill));
+}
+/* Opens by growing to its own height, so what's below slides down instead of jumping. */
+.unfold {
+    display: grid;
+    grid-template-rows: 1fr;
+}
+.unfold-enter-active {
+    /* An ease-out, so it answers the tap at once, but softer than --ease-out: this moves half a screen. */
+    transition: grid-template-rows 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease-out;
+}
+.unfold-leave-active {
+    transition: grid-template-rows 200ms cubic-bezier(0.32, 0.72, 0, 1), opacity 140ms ease-out;
+}
+.unfold-enter-active > *,
+.unfold-leave-active > * {
+    overflow: hidden;
+}
+.unfold-enter-from,
+.unfold-leave-to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+.unfold-enter-from > *,
+.unfold-leave-to > * {
+    padding-bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .unfold-enter-active {
+        transition: opacity 150ms ease-out;
+    }
+    .unfold-leave-active {
+        transition: none;
+    }
+}
+/* Pop-ups (PopUp.vue). They come from where they sit: up from the bottom on a phone, in from the
+   side for a side panel. One in the middle has no edge to come from, so it fades and grows a little. */
+.pop-panel {
+    --pop-from: translateY(100%);
+    --pop-fade: 1;
+    --pop-ease: var(--ease-drawer);
+}
+.pop-side {
+    --pop-from: translateX(100%);
+}
+.pop-center {
+    --pop-from: scale(0.96);
+    --pop-fade: 0;
+    --pop-ease: var(--ease-out);
+}
+@media (min-width: 40rem) {
+    .pop-panel:not(.pop-side, .pop-side-wide) {
+        --pop-from: scale(0.96);
+        --pop-fade: 0;
+        --pop-ease: var(--ease-out);
+    }
+    .pop-side-wide {
+        --pop-from: translateX(100%);
+    }
+}
+.pop-enter-active .pop-scrim {
+    transition: opacity 280ms ease-out;
+}
+.pop-enter-active .pop-panel {
+    transition: transform 280ms var(--pop-ease), opacity 200ms ease-out;
+}
+/* Quicker out than in. Taps go through to the page while it leaves. */
+.pop-leave-active {
+    pointer-events: none;
+}
+.pop-leave-active .pop-scrim {
+    transition: opacity 200ms ease-out;
+}
+.pop-leave-active .pop-panel {
+    transition: transform 200ms var(--pop-ease), opacity 150ms ease-out;
+}
+.pop-enter-from .pop-scrim,
+.pop-leave-to .pop-scrim {
+    opacity: 0;
+}
+.pop-enter-from .pop-panel,
+.pop-leave-to .pop-panel {
+    transform: var(--pop-from);
+    opacity: var(--pop-fade);
+}
+@media (prefers-reduced-motion: reduce) {
+    .pop-panel.pop-panel {
+        --pop-from: none;
+        --pop-fade: 0;
+    }
+    .pop-enter-active .pop-scrim,
+    .pop-enter-active .pop-panel {
+        transition: opacity 150ms ease-out;
+    }
+    .pop-leave-active .pop-scrim,
+    .pop-leave-active .pop-panel {
+        transition: none;
+    }
+}
+/* The picked one of a few: tinted, not solid, so it isn't taken for the main button. */
+.op-pill.op-choice-on {
+    background-color: var(--badge-new);
+    border-color: var(--color-neon);
+}
+/* A button repeated on every row: a fill and no edge, so a column of them stays behind the names. */
+.op-soft {
+    background-color: var(--control-soft);
+}
+.op-soft:hover {
+    background-color: color-mix(in srgb, var(--color-ink) 9%, var(--control-soft));
 }
 select.op-pill option {
     background-color: var(--color-surface);
@@ -364,6 +486,62 @@ select.op-pill option {
     }
 }
 
+/* A board's courses: one boxed list on a phone, a card each and two across where there's room. */
+.op-courses {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 6px;
+}
+/* :nth-child(n) matches every row; it's there to outrank the first and last row rules above. */
+.op-card.op-courses .op-row:nth-child(n) {
+    margin: 0;
+    padding: 0.7rem calc(0.85rem - 6px);
+}
+/* The whole row opens the course. Not while reordering: it would cover the arrows. */
+.op-courses-wide .op-row {
+    position: relative;
+}
+.op-courses-wide .op-row > a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+@media (min-width: 640px) {
+    .op-card.op-courses .op-row:nth-child(n) {
+        padding: 0.8rem calc(1.1rem - 6px);
+    }
+    .op-card.op-courses-wide {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .op-card.op-courses-wide .op-row:nth-child(n) {
+        padding: 0.85rem 1.1rem;
+        border: 1px solid var(--card-frame);
+        border-radius: var(--op-radius);
+        background-color: var(--card-well);
+    }
+    /* Keeps codes level across a pair when one name runs to a second line. */
+    .op-courses-wide .op-row > a {
+        align-self: stretch;
+    }
+    /* The owner's pencil, below the "new" badge rather than pushing it out of its corner. */
+    .op-courses-wide .op-row > button {
+        position: absolute;
+        right: 0.6rem;
+        bottom: 0.5rem;
+        margin: 0;
+    }
+}
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) {
+    .op-card.op-courses-wide .op-row:nth-child(n):hover {
+        border-color: color-mix(in srgb, var(--color-neon) 45%, var(--card-frame));
+    }
+}
+
 .op-compact .op-row {
     padding-top: 0.55rem;
     padding-bottom: 0.55rem;
@@ -375,38 +553,9 @@ select.op-pill option {
 .op-row:has(.op-menu[open]) {
     z-index: 30;
 }
-.op-faded > :not(.op-menu),
-.op-faded > .op-menu > summary {
-    opacity: 0.55;
-}
 @media (hover: hover) and (pointer: fine) {
     .op-row:hover {
-        background-color: color-mix(in srgb, var(--card-frame) 60%, transparent);
-    }
-}
-
-/* Inline inspect link — the eye icon nudges up on hover to read as "open". */
-.op-review {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    font-weight: 600;
-    color: var(--color-neon);
-    white-space: nowrap;
-}
-.op-review svg {
-    transition: transform 160ms var(--ease-out);
-}
-/* A fingertip-sized target on a phone, without moving anything around it. */
-@media (max-width: 639px) {
-    .op-review {
-        padding-block: 0.8rem;
-        margin-block: -0.8rem;
-    }
-}
-@media (hover: hover) and (pointer: fine) {
-    .op-review:hover svg {
-        transform: translateY(-1px);
+        background-color: var(--card-inner);
     }
 }
 
@@ -493,9 +642,6 @@ html:has(dialog[open], [role='dialog'][aria-modal='true']) {
         transition: none;
         transform: none;
     }
-    .op-review:hover svg {
-        transform: none;
-    }
     .op-toast,
     .op-dialog,
     .op-dialog::backdrop {
@@ -505,8 +651,7 @@ html:has(dialog[open], [role='dialog'][aria-modal='true']) {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .op-toast,
-    .op-metrics {
+    .op-toast {
         background: var(--color-surface);
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
@@ -593,11 +738,21 @@ body:has(.lp) footer {
 }
 
 :focus-visible,
+input.sr-only:focus-visible + label,
 label:has(> input:focus-visible) {
     outline: none;
     box-shadow:
         0 0 0 1px color-mix(in srgb, var(--color-neon) 85%, transparent),
         0 0 0 3px color-mix(in srgb, var(--color-neon) 16%, transparent);
+}
+/* A field already has an edge: focus turns that 1px line blue instead of adding a ring round it.
+   Drawn as an outline over the border, so it wins whatever colour the border was given. */
+input:not([type='checkbox'], [type='radio'], [type='file']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 1px solid var(--color-neon);
+    outline-offset: -1px;
+    box-shadow: none;
 }
 .bg-neon:focus-visible,
 .btn-danger:focus-visible {

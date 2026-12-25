@@ -8,7 +8,7 @@
         </a>
         <h1 class="op-title mt-3 text-[2.15rem] font-bold text-ink">For lecturers</h1>
         <p class="mt-2 text-[16px] leading-relaxed text-muted">
-            One private page per class, not a public library.<br class="hidden sm:inline">
+            One page per class, not a public library.<br class="hidden sm:inline">
             Anything of yours can be taken down.
         </p>
     </header>
@@ -37,7 +37,7 @@
         </ol>
         @if (filled(config('noteshare.contact_email')))
             <p class="mt-4 text-[13px] text-muted">
-                A lot to remove? Email
+                Want a reply, or have a lot to remove? Email
                 <a href="mailto:{{ config('noteshare.contact_email') }}" class="font-semibold text-neon hover:underline">{{ config('noteshare.contact_email') }}</a>
                 with the board's link.
             </p>

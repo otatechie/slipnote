@@ -5,7 +5,7 @@
 ## Trigger: when to build
 
 At least one school has replied through `/schools` and agreed to pilot it.
-Replies land in the operator dashboard's **Suggestions** tab, marked
+Replies land in the operator dashboard's **Inbox** tab, marked
 `from /schools` (and in Telegram when it is set up). Until then, this file is
 the plan, not a task list.
 
@@ -110,7 +110,7 @@ something better.
 
 - Operator dashboard: create a school, mark it as a pilot, attach boards, see
   its total storage. Archive/delete keep working per board.
-- The Suggestions tab is the sales inbox until something better is needed.
+- The Inbox tab is the sales inbox until something better is needed.
 
 ## Children (policy already published)
 

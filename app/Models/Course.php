@@ -15,6 +15,8 @@ class Course extends Model
 
     protected $fillable = ['code', 'title', 'slug', 'position'];
 
+    protected $casts = ['past_at' => 'datetime'];
+
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);

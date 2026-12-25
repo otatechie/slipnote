@@ -51,7 +51,7 @@ class CoursesController extends Controller
         match ($sort) {
             'az' => $query->orderBy('code'),
             'active' => $query->orderByRaw('COALESCE(materials_max_created_at, courses.created_at) desc'),
-            default => $query->orderBy('position'),
+            default => $query->orderBy('position')->orderBy('id'),
         };
 
         if (Markdown::wanted($request)) {
@@ -76,6 +76,7 @@ class CoursesController extends Controller
                 'title' => $c->title,
                 'slug' => $c->slug,
                 'position' => $c->position,
+                'past' => $c->past_at !== null,
                 'materials_count' => $c->materials_count,
                 'new_count' => $c->new_count,
                 'materials_max_created_at' => $c->materials_max_created_at,
@@ -299,6 +300,35 @@ class CoursesController extends Controller
         return redirect()
             ->route('courses.index', ['workspace' => $workspace->slug])
             ->with('created', "\u{201C}{$course->code}\u{201D} updated.");
+    }
+
+    /**
+     * Into the board's folded "Past courses", or back out. Only the list
+     * changes, for everyone: its files stay and its link still opens it.
+     */
+    public function setPast(Request $request, string $workspaceSlug, string $slug)
+    {
+        $workspace = $this->workspace();
+        abort_unless($this->isOwner(), 403);
+
+        // WorkspaceScope constrains this to the current workspace.
+        $course = Course::where('slug', $slug)->firstOrFail();
+        $past = (bool) $request->validate(['past' => 'required|boolean'])['past'];
+
+        if ($past !== ($course->past_at !== null)) {
+            $course->forceFill([
+                'past_at' => $past ? now() : null,
+                // The current courses may have been reordered since, so its old
+                // place means nothing: it comes back at the end.
+                'position' => $past ? $course->position : Course::max('position') + 1,
+            ])->save();
+        }
+
+        return redirect()
+            ->route('courses.index', ['workspace' => $workspace->slug])
+            ->with('created', $past
+                ? "“{$course->code}” moved to past courses."
+                : "“{$course->code}” is back in your courses.");
     }
 
     /**
