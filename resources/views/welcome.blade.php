@@ -108,7 +108,7 @@
                         <div aria-hidden="true" class="lp-phone relative mx-auto w-full max-w-[360px] overflow-hidden rounded-[28px] bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.06),0_24px_60px_-24px_rgba(16,24,40,0.35)]">
                             <div class="flex items-center gap-3 px-4 pb-2 pt-3">
                                 <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-base text-muted">
-                                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                    <x-icon name="users-round" class="size-5" />
                                 </span>
                                 <div class="min-w-0">
                                     <p class="truncate text-[14px] font-semibold text-ink">ECON Level 200</p>
@@ -137,7 +137,7 @@
                                     </div>
                                     <p class="px-1.5 pb-0.5 pt-1.5 text-ink">Everything is on the board now
                                         <span class="ml-2 inline-flex items-center gap-0.5 align-baseline text-[10px] text-muted">9:47
-                                            <svg class="size-3.5 text-neon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12.5l4 4 9-9.5"/><path d="M10 15.5l1 1 9-9.5"/></svg>
+                                            <x-icon name="check-check" class="size-3.5 text-neon" />
                                         </span>
                                     </p>
                                 </div>
@@ -150,10 +150,10 @@
 
                             <div class="hidden px-3 pb-3 sm:block">
                                 <div class="flex items-center gap-2 lp-bubble rounded-full bg-base py-1.5 pl-3 pr-1.5">
-                                    <svg class="size-4 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                                    <x-icon name="plus-small" class="size-4 text-muted" />
                                     <span class="flex-1 text-[13px] text-muted">Message</span>
                                     <span class="flex size-7 items-center justify-center rounded-full lp-mine text-neon">
-                                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                                        <x-icon name="arrow-up" class="size-3.5" />
                                     </span>
                                 </div>
                             </div>
@@ -204,12 +204,12 @@
                 ];
                 // Blue only in SlipNote's column, so that column reads as one stripe; a yes
                 // elsewhere is still a yes, in grey, so it doesn't outweigh the blue.
-                $yesMark = fn (string $tone) => '<svg aria-hidden="true" class="mx-auto size-6 '.$tone.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg><span class="sr-only">Yes</span>';
+                $yesMark = fn (string $tone) => \App\Support\Icon::svg('circle-check', 'mx-auto size-6 '.$tone, 1.75).'<span class="sr-only">Yes</span>';
                 $marks = [
                     'yes' => $yesMark('text-muted'),
                     'yes-pick' => $yesMark('text-neon'),
-                    'no' => '<svg aria-hidden="true" class="mx-auto size-6 text-muted/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.25"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></svg><span class="sr-only">No</span>',
-                    'part' => '<svg aria-hidden="true" class="mx-auto size-6 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.25"/><path d="M8.5 12h7"/></svg><span class="sr-only">Partly</span>',
+                    'no' => \App\Support\Icon::svg('circle-x', 'mx-auto size-6 text-muted/45', 1.75).'<span class="sr-only">No</span>',
+                    'part' => \App\Support\Icon::svg('circle-minus', 'mx-auto size-6 text-muted', 1.75).'<span class="sr-only">Partly</span>',
                 ];
                 $pickCell = 'sm:bg-surface';
             @endphp
@@ -292,7 +292,7 @@
                             <details class="group">
                                 <summary class="-mx-2 flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-2 py-3 text-[16px] font-semibold leading-6 text-ink [&::-webkit-details-marker]:hidden">
                                     {{ $q }}
-                                    <svg aria-hidden="true" class="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8l4 4 4-4"/></svg>
+                                    <x-icon name="chevron-down" class="size-3 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" />
                                 </summary>
                                 <p class="max-w-prose pb-5 text-[15px] leading-6 text-muted">
                                     <span class="font-medium text-ink">{{ $lead }}</span> {{ $rest }}
@@ -332,7 +332,7 @@
                     </div>
                     <a href="{{ route('start') }}" class="op-press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-neon px-5 text-[15px] font-semibold text-white sm:min-h-11">
                         Create a board
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                        <x-icon name="arrow-right" class="size-4" />
                     </a>
                 </div>
             </section>

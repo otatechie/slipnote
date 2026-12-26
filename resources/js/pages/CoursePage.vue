@@ -7,6 +7,7 @@ import FlashNotice from '@/components/FlashNotice.vue'
 import { shrinkImage } from '@/components/shrinkImage.js'
 import { useSecretFlash } from '@/components/secretFlash'
 import { useFabVisibility } from '@/components/fabVisibility.js'
+import Icon from '@/components/Icon.vue'
 
 const props = defineProps({
     workspace: Object,
@@ -667,13 +668,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 <div class="min-w-0">
                     <Link :href="courseListUrl()"
                           class="op-kicker group -mt-2 mb-0 inline-flex min-h-11 items-center gap-1.5 text-[11px] font-semibold uppercase text-muted transition hover:text-neon sm:mt-0 sm:mb-1 sm:min-h-0">
-                        <svg aria-hidden="true"
-                             class="size-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
-                             viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M19 12H5" />
-                            <path d="M12 19l-7-7 7-7" />
-                        </svg>
+                        <Icon name="arrow-left" class="size-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5" />
                         <span class="truncate">{{ workspace.name }}</span>
                     </Link>
                     <h1 ref="courseHeading" tabindex="-1" class="op-title truncate text-[1.6rem] font-bold text-ink outline-none sm:text-[1.85rem]">{{ course.code }}</h1>
@@ -681,7 +676,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 </div>
                 <button v-if="canUpload && !storageFull && resultCount > 0 && !uploadOpen" ref="addButton" type="button" @click="setUploadOpen(true, $event)"
                         class="op-press hidden h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex sm:h-9">
-                    <span class="text-base leading-none">+</span> Add file
+                    <Icon name="plus-small" class="size-4" /> Add file
                 </button>
             </header>
 
@@ -730,11 +725,11 @@ watch(() => props.materials, () => { selected.value = [] })
                  class="op-card op-card-quiet relative mb-5 scroll-mt-4 py-3.5 pl-4 pr-12 text-sm">
                 <button type="button" @click="closeReceipt" aria-label="Close"
                         class="absolute right-0.5 top-0.5 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/60 hover:text-ink">
-                    <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                    <Icon name="x-small" class="size-4" />
                 </button>
                 <div class="flex items-start gap-2.5">
                     <span aria-hidden="true" class="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-neon/15 text-neon">
-                        <svg class="size-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>
+                        <Icon name="check" class="size-3" />
                     </span>
                     <div class="min-w-0">
                         <p class="text-[14px] font-semibold text-ink">{{ flash.uploaded }}</p>
@@ -745,7 +740,7 @@ watch(() => props.materials, () => { selected.value = [] })
                         </div>
                         <button v-if="canUpload && !storageFull && !uploadOpen" type="button" @click="setUploadOpen(true, $event)"
                                 class="-my-3 mt-0.5 inline-flex min-h-11 cursor-pointer items-center gap-1 text-[13px] font-semibold text-neon hover:underline sm:my-0 sm:mt-1 sm:min-h-0">
-                            <span class="text-base leading-none">+</span> Add more files
+                            <Icon name="plus-small" class="size-4" /> Add more files
                         </button>
                     </div>
                 </div>
@@ -780,7 +775,7 @@ watch(() => props.materials, () => { selected.value = [] })
                             @focus="onFabFocus" @blur="onFabBlur"
                             :class="fabShown ? '' : 'invisible translate-y-24 opacity-0'"
                             class="fixed bottom-5 right-5 z-20 inline-flex h-12 cursor-pointer items-center gap-1.5 rounded-full bg-neon pl-4 pr-5 text-[15px] font-semibold text-white shadow-lg transition-all duration-200 hover:brightness-125 motion-reduce:transition-none sm:hidden">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4v12M4 10h12"/></svg>
+                        <Icon name="plus-small" class="size-4" />
                         Add file
                     </button>
 
@@ -795,10 +790,7 @@ watch(() => props.materials, () => { selected.value = [] })
                             <button type="button" @click="setUploadOpen(false, $event)"
                                     aria-label="Close"
                                     class="op-press -mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
-                                <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none"
-                                     stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                                    <path d="M5 5l10 10M15 5L5 15" />
-                                </svg>
+                                <Icon name="x-small" class="size-4" />
                             </button>
                         </div>
 
@@ -820,9 +812,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                        class="op-press flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed px-4 py-4 text-center transition hover:bg-sky/30"
                                        :class="dropping ? 'border-neon bg-neon/10' : 'border-muted/50'">
                                     <span class="inline-flex items-center gap-1.5 text-[14px] font-semibold text-neon">
-                                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
-                                            <path d="M10 4v12M4 10h12"/>
-                                        </svg>
+                                        <Icon name="plus-small" class="size-4" />
                                         <span>{{ uploadForm.files.length > 0 ? 'Add more files' : 'Choose files' }}<span class="hidden pointer-fine:inline"> or drop them here</span></span>
                                     </span>
                                     <span class="text-xs text-muted">PDF, Word, PowerPoint, image · max {{ maxFileMb }}&nbsp;MB</span>
@@ -848,9 +838,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                             <button type="button" @click="removeFile(i)"
                                                     :aria-label="`Remove ${f.name}`"
                                                     class="-my-2 -mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger">
-                                                <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                                                    <path d="M4 4l8 8M12 4l-8 8"/>
-                                                </svg>
+                                                <Icon name="x-small" class="size-3.5" />
                                             </button>
                                         </li>
                                     </ul>
@@ -950,15 +938,8 @@ watch(() => props.materials, () => { selected.value = [] })
                             <option value="oldest" class="text-ink">Oldest first</option>
                             <option value="az" class="text-ink">A–Z</option>
                         </select>
-                        <svg aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden"
-                             :class="localSort === (arranged ? 'board' : 'newest') ? 'text-muted' : 'text-neon'"
-                             viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
-                             stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M6.5 4v12M3.5 13l3 3 3-3M13.5 16V4M10.5 7l3-3 3 3" />
-                        </svg>
-                        <svg aria-hidden="true" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-4 -translate-y-1/2 text-muted sm:block" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
+                        <Icon name="arrow-up-down" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden" :class="localSort === (arranged ? 'board' : 'newest') ? 'text-muted' : 'text-neon'" />
+                        <Icon name="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-3 -translate-y-1/2 text-muted sm:block" />
                     </div>
                 </div>
                 <nav v-if="filledSections.length > 1" aria-label="Jump to a section" class="mt-2 flex flex-wrap gap-1.5">
@@ -987,7 +968,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 </p>
                 <button v-if="canUpload" type="button" @click="setUploadOpen(true, $event)"
                         class="op-press mt-5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
-                    <span class="text-lg leading-none">+</span> Add the first file
+                    <Icon name="plus-small" class="size-4" /> Add the first file
                 </button>
             </div>
 
@@ -1038,9 +1019,7 @@ watch(() => props.materials, () => { selected.value = [] })
                             </h2>
                             <a v-if="sectionCounts[key] > 1" :href="sectionZipUrl(key)"
                                class="op-press inline-flex min-h-11 shrink-0 items-center gap-1 text-[12px] font-semibold text-muted transition hover:text-ink sm:min-h-0">
-                                <svg aria-hidden="true" class="size-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" />
-                                </svg>
+                                <Icon name="download" class="size-3.5" />
                                 <span>Download all<span class="sr-only"> {{ label }}, {{ sectionCounts[key] }} files</span></span>
                             </a>
                         </div>
@@ -1058,16 +1037,13 @@ watch(() => props.materials, () => { selected.value = [] })
                                         <button type="button" data-move="-1" @click="moveFile(key, idx, -1)"
                                                 :disabled="idx <= pinnedLead(key)" :aria-label="`Move ${material.displayName} up`"
                                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
-                                            <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4" /></svg>
+                                            <Icon name="chevron-up" class="size-3" />
                                         </button>
-                                        <svg aria-hidden="true" class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing sm:block" viewBox="0 0 16 16" fill="currentColor">
-                                            <rect x="4" y="3" width="2" height="2" rx="1" /><rect x="10" y="3" width="2" height="2" rx="1" />
-                                            <rect x="4" y="7" width="2" height="2" rx="1" /><rect x="10" y="7" width="2" height="2" rx="1" />
-                                        </svg>
+                                        <Icon name="grip-vertical" class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing sm:block" />
                                         <button type="button" data-move="1" @click="moveFile(key, idx, 1)"
                                                 :disabled="idx === arrangement[key].length - 1" :aria-label="`Move ${material.displayName} down`"
                                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
-                                            <svg aria-hidden="true" class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4" /></svg>
+                                            <Icon name="chevron-down" class="size-3" />
                                         </button>
                                     </template>
                                 </div>
@@ -1086,14 +1062,12 @@ watch(() => props.materials, () => { selected.value = [] })
                                 </span>
                                 <div class="min-w-0">
                                     <div class="flex min-w-0 items-start gap-1.5">
-                                    <svg v-if="material.pinned" role="img" aria-label="Pinned" class="mt-[3px] size-4 shrink-0 text-amber-600" viewBox="0 0 20 20" fill="currentColor"><title>Pinned to the top</title><path d="M12.6 2.3a1 1 0 0 1 1.4 0l3.7 3.7a1 1 0 0 1 0 1.4l-1.2 1.2a1 1 0 0 1-1.1.2l-2.6 2.6.4 3.2a1 1 0 0 1-.3.8l-.9.9a1 1 0 0 1-1.4 0L7.4 13.1l-3.7 3.7a.75.75 0 0 1-1.1-1.1l3.7-3.7-3.2-3.2a1 1 0 0 1 0-1.4l.9-.9a1 1 0 0 1 .8-.3l3.2.4 2.6-2.6a1 1 0 0 1 .2-1.1z"/></svg>
+                                    <span v-if="material.pinned" role="img" aria-label="Pinned" title="Pinned to the top" class="mt-[3px] shrink-0 text-amber-600"><Icon name="pin" class="size-4 fill-current" /></span>
                                     <div class="min-w-0 flex-1">
                                     <a v-if="material.preview_url" :href="material.preview_url"
                                        target="_blank" rel="noopener"
                                        :title="`Preview ${material.displayName} (opens in a new tab)`"
-                                       class="line-clamp-3 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline"><template v-for="(part, i) in wrapPoints(splitEnd(material.displayName)[0])" :key="i"><wbr v-if="i > 0">{{ part }}</template><span class="whitespace-nowrap">{{ splitEnd(material.displayName)[1] }}<svg aria-hidden="true" class="ml-1 inline size-3.5 align-[-2px] text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M8 5H5v10h10v-3M12 4h4v4M16 4l-7 7" />
-                                        </svg></span></a>
+                                       class="line-clamp-3 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline"><template v-for="(part, i) in wrapPoints(splitEnd(material.displayName)[0])" :key="i"><wbr v-if="i > 0">{{ part }}</template><span class="whitespace-nowrap">{{ splitEnd(material.displayName)[1] }}<Icon name="external-link" class="ml-1 inline size-3.5 align-[-2px] text-muted" /></span></a>
                                     <a v-else-if="material.download_url" :href="material.download_url"
                                        class="line-clamp-2 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline sm:block sm:truncate"><template v-for="(part, i) in wrapPoints(material.displayName)" :key="i"><wbr v-if="i > 0">{{ part }}</template></a>
                                     <span v-else class="block truncate text-[15px] font-semibold text-ink">
@@ -1116,7 +1090,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <details v-if="isOwner && !selecting && !reordering" class="op-menu relative">
                                     <summary :aria-label="`More actions for ${material.displayName}`" title="More"
                                              class="flex size-10 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
-                                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+                                        <Icon name="more-horizontal" class="size-4" />
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-48 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
                                         <button type="button"
@@ -1147,7 +1121,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <details v-if="!isOwner && !selecting" class="op-menu relative">
                                     <summary :aria-label="`More actions for ${material.displayName}`" title="More"
                                              class="flex size-10 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
-                                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+                                        <Icon name="more-horizontal" class="size-4" />
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-44 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
                                         <!-- Only on a file this browser uploaded: the server sends a delete_url for nothing else. -->
@@ -1166,9 +1140,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <a v-if="!selecting && !reordering && material.download_url" :href="material.download_url"
                                    :aria-label="`Download ${material.displayName}`" title="Download"
                                    class="op-soft op-press flex size-10 items-center justify-center gap-1.5 rounded-full text-ink transition sm:h-auto sm:w-auto sm:px-3.5 sm:py-2">
-                                    <svg aria-hidden="true" class="size-4 sm:hidden" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15h12" />
-                                    </svg>
+                                    <Icon name="download" class="size-4 sm:hidden" />
                                     <span class="hidden text-[13px] font-semibold sm:inline">Download</span>
                                 </a>
                             </div>

@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3'
 import { suggestOpen, suggestPrefill } from './suggest'
 import { vModalFocus } from './modalFocus'
 import PopUp from './PopUp.vue'
+import Icon from '@/components/Icon.vue'
 
 const form = useForm({ message: '', reply_to: '', page: '', website: '' })
 const sent = ref(false)
@@ -44,9 +45,7 @@ function submit() {
             <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
             <button type="button" @click="close" aria-label="Close"
                     class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:flex">
-                <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                    <path d="M5 5l10 10M15 5L5 15" />
-                </svg>
+                <Icon name="x-small" class="size-5" />
             </button>
 
             <template v-if="sent">

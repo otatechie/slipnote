@@ -8,6 +8,7 @@ import { tapped } from '@/components/lastInput'
 import { openSuggest } from '@/components/suggest'
 import { vModalFocus } from '@/components/modalFocus'
 import { useFabVisibility } from '@/components/fabVisibility.js'
+import Icon from '@/components/Icon.vue'
 
 const props = defineProps({
     workspace: Object,
@@ -459,13 +460,7 @@ function persistOrder() {
             <div class="flex min-h-11 items-center justify-between gap-3 pt-4 sm:pt-6">
                 <a v-if="isOwner" href="/start"
                     class="op-kicker group inline-flex h-11 items-center gap-1.5 text-[11px] font-semibold uppercase text-muted transition hover:text-neon">
-                    <svg aria-hidden="true"
-                        class="size-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5"
-                        viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M19 12H5" />
-                        <path d="M12 19l-7-7 7-7" />
-                    </svg>
+                    <Icon name="arrow-left" class="size-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5" />
                     All boards
                 </a>
                 <a v-else href="/"
@@ -477,7 +472,7 @@ function persistOrder() {
                     aria-haspopup="dialog" aria-label="Owner: board settings"
                     class="op-pill op-press inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-ink transition sm:h-9">
                     Owner
-                    <svg aria-hidden="true" class="size-3.5 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+                    <Icon name="settings" class="size-3.5 text-muted" />
                 </button>
             </div>
 
@@ -486,7 +481,7 @@ function persistOrder() {
                     :class="longName ? 'text-[1.35rem] sm:text-[1.6rem]' : 'text-[1.6rem] sm:text-[1.85rem]'">{{ workspace.name }}</h1>
                 <button v-if="isOwner && totalCourses > 0" type="button" @click="openCreate"
                     class="op-press hidden h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex">
-                    <span class="text-base leading-none">+</span> New course
+                    <Icon name="plus-small" class="size-4" /> New course
                 </button>
             </header>
 
@@ -502,7 +497,7 @@ function persistOrder() {
                 </div>
                 <button type="button" @click="dismissNote" aria-label="Dismiss note"
                     class="-mr-1.5 -mt-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:size-8">
-                    <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                    <Icon name="x-small" class="size-4" />
                 </button>
             </aside>
 
@@ -510,7 +505,7 @@ function persistOrder() {
                 class="op-card op-card-quiet mb-4 px-4 py-3.5">
                 <p v-if="recoveryAskSaved" role="status"
                     class="teal-accent flex items-center gap-1.5 text-[14px] font-semibold text-teal">
-                    <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+                    <Icon name="check" class="size-4 shrink-0" />
                     Saved. Lose your owner link and we'll email you a new one.
                 </p>
                 <template v-else>
@@ -523,7 +518,7 @@ function persistOrder() {
                         </div>
                         <button type="button" @click="recoveryNotNow" aria-label="Not now" title="Not now"
                             class="-mr-1.5 -mt-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:size-8">
-                            <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                            <Icon name="x-small" class="size-4" />
                         </button>
                     </div>
                     <form @submit.prevent="saveRecoveryFromAsk" class="mt-3 flex gap-2">
@@ -551,21 +546,14 @@ function persistOrder() {
             <div v-if="totalCourses > 0" class="mb-7 flex items-center gap-2" :class="{ 'mt-4 sm:mt-0': !showIntro }">
                 <button type="button" @click="share"
                     class="op-pill op-press inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-sky/50 bg-surface px-4 text-[13px] font-semibold text-ink transition sm:h-9 sm:flex-none">
-                    <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10 3v10" />
-                        <path d="M6.5 6.5 10 3l3.5 3.5" />
-                        <path d="M5 10v5.5A1.5 1.5 0 0 0 6.5 17h7a1.5 1.5 0 0 0 1.5-1.5V10" />
-                    </svg>
+                    <Icon name="share" class="size-4" />
                     <span v-if="!shareCopied">Share board</span>
                     <span v-else>Link copied ✓</span>
                 </button>
                 <button type="button" @click="toggleQr"
                     :aria-expanded="qrOpen" aria-haspopup="dialog"
                     class="op-pill op-press inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-sky/50 bg-surface px-4 text-[13px] font-semibold text-ink transition sm:h-9">
-                    <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M3 3h5v5H3V3zm1.5 1.5v2h2v-2h-2zM12 3h5v5h-5V3zm1.5 1.5v2h2v-2h-2zM3 12h5v5H3v-5zm1.5 1.5v2h2v-2h-2zM12 12h2v2h-2v-2zm3 0h2v2h-2v-2zm-3 3h2v2h-2v-2zm3 0h2v2h-2v-2z" />
-                    </svg>
+                    <Icon name="qr-code" class="size-4" />
                     QR code
                 </button>
             </div>
@@ -586,7 +574,7 @@ function persistOrder() {
                         </p>
                         <button type="button" @click="openCreate"
                             class="op-press mt-5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
-                            <span class="text-lg leading-none">+</span> New course
+                            <Icon name="plus-small" class="size-4" /> New course
                         </button>
                         <p v-if="removedAfterDays" class="mx-auto mt-5 max-w-sm text-[13px] leading-relaxed text-muted">
                             Add a file to keep this board. Without one, it’s removed after {{ removedAfterDays }} days if nobody opens it.
@@ -638,16 +626,8 @@ function persistOrder() {
                             <option value="active" class="text-ink">Most recently active</option>
                             <option value="az" class="text-ink">A–Z</option>
                         </select>
-                        <svg aria-hidden="true" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden"
-                            :class="localSort === 'manual' ? 'text-muted' : 'text-neon'"
-                            viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M6.5 4v12M3.5 13l3 3 3-3M13.5 16V4M10.5 7l3-3 3 3" />
-                        </svg>
-                        <svg aria-hidden="true" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-4 -translate-y-1/2 text-muted sm:block"
-                            viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
+                        <Icon name="arrow-up-down" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden" :class="localSort === 'manual' ? 'text-muted' : 'text-neon'" />
+                        <Icon name="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-3 -translate-y-1/2 text-muted sm:block" />
                     </div>
                 </div>
 
@@ -672,26 +652,13 @@ function persistOrder() {
                             <button type="button" @click.stop.prevent="moveCourse(idx, -1)" :disabled="idx === 0"
                                 :aria-label="`Move ${course.code} up`"
                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
-                                <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M4 10l4-4 4 4" />
-                                </svg>
+                                <Icon name="chevron-up" class="size-3" />
                             </button>
-                            <svg aria-hidden="true" title="Drag to reorder"
-                                class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing sm:block"
-                                viewBox="0 0 16 16" fill="currentColor">
-                                <rect x="4" y="3" width="2" height="2" rx="1" />
-                                <rect x="10" y="3" width="2" height="2" rx="1" />
-                                <rect x="4" y="7" width="2" height="2" rx="1" />
-                                <rect x="10" y="7" width="2" height="2" rx="1" />
-                            </svg>
+                            <Icon name="grip-vertical" class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing sm:block" />
                             <button type="button" @click.stop.prevent="moveCourse(idx, 1)"
                                 :disabled="idx === dragList.length - 1" :aria-label="`Move ${course.code} down`"
                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
-                                <svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M4 6l4 4 4-4" />
-                                </svg>
+                                <Icon name="chevron-down" class="size-3" />
                             </button>
                         </div>
 
@@ -708,11 +675,7 @@ function persistOrder() {
                         <button type="button" @click="togglePast" :disabled="!!search"
                             :aria-expanded="pastShown" aria-controls="pastCourses"
                             class="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-[14px] font-semibold text-ink enabled:cursor-pointer">
-                            <svg aria-hidden="true" class="size-4 text-muted transition-transform duration-200 motion-reduce:transition-none"
-                                :class="{ 'rotate-90': pastShown }" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M8 6l4 4-4 4" />
-                            </svg>
+                            <Icon name="chevron-right" class="size-3 text-muted transition-transform duration-200 motion-reduce:transition-none" :class="{ 'rotate-90': pastShown }" />
                             <span>Past courses <span class="font-normal tabular-nums text-muted">· {{ past.length }}</span></span>
                             <span v-if="pastNew > 0 && !pastShown"
                                 class="ml-1 rounded-full badge-new px-2 text-[11px] font-semibold leading-5 text-neon">{{ pastNew }} new</span>
@@ -743,7 +706,7 @@ function persistOrder() {
                     </div>
                     <button type="button" @click="dismissFeedback" aria-label="Dismiss feedback prompt"
                         class="-mr-1.5 -mt-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:size-8">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+                        <Icon name="x-small" class="size-4" />
                     </button>
                 </aside>
             </template>
@@ -752,7 +715,7 @@ function persistOrder() {
                 @focus="onFabFocus" @blur="onFabBlur"
                 :class="fabShown ? '' : 'invisible translate-y-24 opacity-0'"
                 class="fixed bottom-5 right-5 z-20 inline-flex h-12 cursor-pointer items-center gap-1.5 rounded-full bg-neon pl-4 pr-5 text-[15px] font-semibold text-white shadow-lg transition-all duration-200 hover:brightness-125 motion-reduce:transition-none sm:hidden">
-                <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg>
+                <Icon name="plus-small" class="size-4" />
                 New course
             </button>
 
@@ -766,10 +729,7 @@ function persistOrder() {
                             <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-muted">{{ editing ? 'Edit course' : 'New course' }}</h2>
                             <button type="button" @click="sheet = false" aria-label="Close"
                                 class="op-press -mr-1.5 -mt-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
-                                <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none"
-                                    stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                                    <path d="M5 5l10 10M15 5L5 15" />
-                                </svg>
+                                <Icon name="x-small" class="size-5" />
                             </button>
                         </div>
                         <p v-if="!editing" class="mb-5 text-[13px] leading-relaxed text-muted">
@@ -847,10 +807,7 @@ function persistOrder() {
                             <h2 class="text-xs font-bold uppercase tracking-[0.06em] text-muted">Board settings</h2>
                             <button type="button" @click="settingsOpen = false" aria-label="Close"
                                 class="op-press -mr-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
-                                <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none"
-                                    stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                                    <path d="M5 5l10 10M15 5L5 15" />
-                                </svg>
+                                <Icon name="x-small" class="size-5" />
                             </button>
                         </div>
 
@@ -870,7 +827,7 @@ function persistOrder() {
                                 <span v-if="errors.boardName" id="boardNameError" role="alert" class="mt-1.5 block text-[12px] text-danger">{{ errors.boardName[0] }}</span>
                                 <p v-else-if="flash.nameSaved" role="status"
                                    class="teal-accent mt-2 flex items-center gap-1.5 rounded-lg bg-teal/10 px-3 py-2 text-[13px] font-semibold text-teal">
-                                    <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+                                    <Icon name="check" class="size-4 shrink-0" />
                                     {{ flash.nameSaved }}
                                 </p>
                             </form>
@@ -896,7 +853,7 @@ function persistOrder() {
                             </h3>
                             <p v-if="flash.recoverySaved" role="status"
                                class="teal-accent mt-2 flex items-center gap-1.5 rounded-lg bg-teal/10 px-3 py-2 text-[13px] font-semibold text-teal">
-                                <svg aria-hidden="true" class="size-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+                                <Icon name="check" class="size-4 shrink-0" />
                                 {{ flash.recoverySaved }}
                             </p>
                             <template v-if="needsRecoveryEmail">
@@ -915,10 +872,7 @@ function persistOrder() {
                                 <Link :href="recoveryUrl()"
                                     class="mt-2 inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-neon transition hover:underline sm:min-h-0">
                                     Recover owner link
-                                    <svg aria-hidden="true" class="size-3 shrink-0" viewBox="0 0 20 20" fill="none"
-                                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M8 6l4 4-4 4" />
-                                    </svg>
+                                    <Icon name="chevron-right" class="size-2.5 shrink-0" />
                                 </Link>
                             </template>
                             <form @submit.prevent="saveRecoveryEmail" class="mt-3 flex flex-col gap-2">
@@ -959,12 +913,7 @@ function persistOrder() {
                         <section class="mt-7 border-t border-sky pt-5 sm:mt-auto">
                             <button type="button" @click="confirmingExit = true"
                                 class="inline-flex min-h-11 cursor-pointer items-center gap-2 text-[13px] font-semibold text-muted transition hover:text-ink">
-                                <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
-                                    <path d="M12.5 13 16 10l-3.5-3" />
-                                    <path d="M16 10H8.5" />
-                                </svg>
+                                <Icon name="log-out" class="size-4" />
                                 Exit owner mode on this device
                             </button>
                         </section>
@@ -981,9 +930,7 @@ function persistOrder() {
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <button type="button" @click="confirmingExit = false" aria-label="Close"
                             class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
-                        <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                            <path d="M5 5l10 10M15 5L5 15" />
-                        </svg>
+                        <Icon name="x-small" class="size-5" />
                     </button>
                     <h2 id="exitTitle" class="pr-10 text-[15px] font-semibold text-ink">Exit owner mode on this device?</h2>
                     <p id="exitDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
@@ -1079,9 +1026,7 @@ function persistOrder() {
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <button type="button" @click="confirmingReset = false" aria-label="Close"
                             class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
-                        <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                            <path d="M5 5l10 10M15 5L5 15" />
-                        </svg>
+                        <Icon name="x-small" class="size-5" />
                     </button>
                     <h2 id="resetTitle" class="pr-10 text-[15px] font-semibold text-ink">Reset the owner link?</h2>
                     <p id="resetDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
@@ -1106,9 +1051,7 @@ function persistOrder() {
                 <div class="pop-panel pop-center relative flex w-full max-w-xs flex-col items-center rounded-2xl bg-surface px-6 pb-6 pt-11 shadow-xl">
                     <button type="button" @click="qrOpen = false" aria-label="Close"
                         class="op-press absolute right-3 top-3 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:size-9">
-                        <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                            <path d="M5 5l10 10M15 5L5 15" />
-                        </svg>
+                        <Icon name="x-small" class="size-5" />
                     </button>
                     <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR code for this board" class="size-52 rounded-xl bg-white p-2 shadow-sm" />
                     <div v-else role="status"

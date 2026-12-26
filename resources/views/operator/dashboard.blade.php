@@ -29,7 +29,7 @@
                     @csrf
                     <button type="submit" aria-label="Close and keep the change" title="Close and keep the change"
                             class="op-press flex size-11 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-sky/40 hover:text-ink sm:size-8">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
+                        <x-icon name="x-small" class="size-4" />
                     </button>
                 </form>
                 </div>
@@ -49,7 +49,7 @@
                 @if (count($setupWarnings) > 1)
                     <span class="shrink-0 font-medium text-ink">+{{ count($setupWarnings) - 1 }} more</span>
                 @endif
-                <svg aria-hidden="true" class="size-3.5 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <x-icon name="chevron-down" class="size-3 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
             </summary>
             <div class="border-t border-sky/40 px-4 py-3">
                 <ul class="list-disc space-y-1.5 pl-5 text-[13px] leading-relaxed text-ink/80">
@@ -173,7 +173,7 @@
                     <details class="op-menu absolute right-1.5 top-1.5 sm:relative sm:right-auto sm:top-auto sm:col-start-3 sm:row-span-2 sm:row-start-1">
                         <summary aria-label="Actions for {{ $amb->name }}"
                                  class="op-press flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-muted marker:hidden hover:bg-sky/40 hover:text-ink sm:size-9">
-                            <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+                            <x-icon name="more-horizontal" class="size-4" />
                         </summary>
                         <div class="absolute right-0 top-full z-20 mt-1 w-56 rounded-xl border border-sky bg-surface p-1 text-left shadow-xl">
                             <button type="button" data-copy="{{ $amb->link() }}"
@@ -216,7 +216,7 @@
     <details class="op-card group mt-5" @if ($ambassadors->isEmpty() || $errors->any()) open @endif>
         <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 marker:hidden">
             <span class="text-[15px] font-bold tracking-tight text-ink">Add an ambassador</span>
-            <svg aria-hidden="true" class="size-4 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <x-icon name="chevron-down" class="size-3 shrink-0 text-muted transition-transform duration-150 group-open:rotate-180" />
         </summary>
     <form method="POST" action="{{ route('operator.ambassadors.store') }}" class="border-t border-sky/60 px-5 pb-5 pt-4">
         @csrf
@@ -266,7 +266,7 @@
     <details class="group mt-2 text-[13px] text-muted">
         <summary class="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-ink marker:hidden sm:min-h-8">
             How this works
-            <svg aria-hidden="true" class="size-3.5 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <x-icon name="chevron-down" class="size-3 text-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
         <div class="space-y-2 pb-1">
             @if ($ambassadorRows->isNotEmpty())
@@ -581,7 +581,7 @@
                 <details class="op-menu absolute right-1.5 top-1.5 z-10 sm:relative sm:right-auto sm:top-auto sm:col-start-3 sm:row-span-2 sm:row-start-1">
                     <summary aria-label="Actions for {{ $ws->name }}"
                              class="op-press flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-muted marker:hidden hover:bg-sky/40 hover:text-ink sm:size-9">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>
+                        <x-icon name="more-horizontal" class="size-4" />
                     </summary>
                     <div class="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-sky bg-surface p-1 text-left shadow-xl">
                         <button type="button" data-dialog-open="note-{{ $ws->id }}"
@@ -834,7 +834,7 @@
                                         <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] leading-snug text-muted marker:hidden sm:flex-nowrap">
                                             <span class="line-clamp-2 min-w-0 basis-full sm:basis-auto sm:truncate">{{ $reasonText($latest->reason, 70) }}</span>
                                             <span class="shrink-0 whitespace-nowrap font-medium text-ink/80">+{{ $reasons->count() - 1 }} more</span>
-                                            <svg aria-hidden="true" class="size-3 shrink-0 transition-transform duration-150 group-open:rotate-180" style="transition-timing-function: var(--ease-out)" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                            <x-icon name="chevron-down" class="size-2.5 shrink-0 transition-transform duration-150 group-open:rotate-180 ease-(--ease-out)" />
                                         </summary>
                                         <ul class="mt-1.5 space-y-1 border-l-2 border-sky/60 pl-3">
                                             @foreach ($reasons as $report)
@@ -908,7 +908,7 @@
         </div>
     @else
         <div class="op-card flex items-center gap-3 px-5 py-4">
-            <svg aria-hidden="true" class="size-5 shrink-0 text-muted" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>
+            <x-icon name="check" class="size-5 shrink-0 text-muted" />
             <p class="text-[14px] text-muted"><span class="font-semibold text-ink">Nothing reported.</span> Flagged files appear here.</p>
         </div>
     @endif

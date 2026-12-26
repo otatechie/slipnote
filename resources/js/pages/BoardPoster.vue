@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
+import Icon from '@/components/Icon.vue'
 
 const props = defineProps({
     workspace: Object,
@@ -52,7 +53,7 @@ function print() {
         <div class="mx-auto mb-5 flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-3 print:hidden">
             <Link :href="'/' + workspace.slug"
                   class="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-semibold text-muted transition hover:text-ink">
-                <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l-5 5 5 5" /></svg>
+                <Icon name="arrow-left" class="size-4" />
                 Back to the board
             </Link>
             <div class="flex items-center gap-3">

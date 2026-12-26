@@ -2,6 +2,7 @@
 import FlashNotice from './FlashNotice.vue'
 import SuggestDialog from './SuggestDialog.vue'
 import { openSuggest } from './suggest'
+import Icon from '@/components/Icon.vue'
 
 // A page with a sticky bar places FlashNotice itself, below the bar.
 defineProps({ fabSpace: { type: Boolean, default: false }, ownNotice: { type: Boolean, default: false } })
@@ -43,22 +44,22 @@ const themeBtn = 'relative inline-flex size-6 cursor-pointer items-center justif
                     </span>
                     <a v-if="$page.props.ambassadorFormUrl" :href="$page.props.ambassadorFormUrl" :class="footLink" target="_blank" rel="noopener noreferrer">
                         Become a campus ambassador
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                        <Icon name="arrow-up-right" class="size-3" />
                         <span class="sr-only">(opens in a new tab)</span>
                     </a>
                 </nav>
 
                 <div data-theme-switch role="group" aria-label="Theme" class="order-3 inline-flex w-fit items-center rounded-full border border-sky bg-surface p-0.5">
                     <button type="button" data-theme-set="system" aria-pressed="false" title="System theme" :class="themeBtn">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+                        <Icon name="monitor" class="size-3" />
                         <span class="sr-only">System</span>
                     </button>
                     <button type="button" data-theme-set="light" aria-pressed="false" title="Light theme" :class="themeBtn">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+                        <Icon name="sun" class="size-3" />
                         <span class="sr-only">Light</span>
                     </button>
                     <button type="button" data-theme-set="dark" aria-pressed="false" title="Dark theme" :class="themeBtn">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8 8 0 1 1 11.2 3 6 6 0 0 0 21 12.8z"/></svg>
+                        <Icon name="moon" class="size-3" />
                         <span class="sr-only">Dark</span>
                     </button>
                 </div>

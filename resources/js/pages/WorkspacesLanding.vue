@@ -5,6 +5,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import PopUp from '@/components/PopUp.vue'
 import { vModalFocus } from '@/components/modalFocus'
 import { useSecretFlash } from '@/components/secretFlash'
+import Icon from '@/components/Icon.vue'
 
 const props = defineProps({
     recent: { type: Array, default: () => [] },
@@ -167,10 +168,7 @@ function confirmForget() {
 
                     <div class="mt-4">
                         <p class="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-danger">
-                            <svg aria-hidden="true" class="size-3.5 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="4" y="8.5" width="12" height="8" rx="2" />
-                                <path d="M7 8.5V6a3 3 0 0 1 6 0v2.5" />
-                            </svg>
+                            <Icon name="lock" class="size-3.5 shrink-0" />
                             Owner link · keep it private
                         </p>
                         <p class="w-full cursor-text break-all rounded-lg border border-danger/25 bg-danger/5 px-3 py-2.5 font-mono text-[12px] leading-relaxed text-ink select-all"
@@ -227,7 +225,7 @@ function confirmForget() {
                             <details class="op-menu relative shrink-0">
                                 <summary :aria-label="`More for ${ws.name}`" title="More"
                                          class="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink sm:size-9">
-                                    <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="16" cy="10" r="1.6" /></svg>
+                                    <Icon name="more-horizontal" class="size-4" />
                                 </summary>
                                 <div class="absolute right-0 top-full z-20 mt-1 w-52 rounded-xl bg-surface p-1 shadow-xl ring-1 ring-sky">
                                     <button type="button"
@@ -242,7 +240,7 @@ function confirmForget() {
 
                     <button v-if="!creating" type="button" @click="startCreating"
                             class="op-press mt-3.5 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-muted/50 text-[15px] font-semibold text-ink transition hover:bg-sky/30">
-                        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 4v12M4 10h12" /></svg>
+                        <Icon name="plus-small" class="size-4" />
                         New board
                     </button>
 
@@ -329,9 +327,7 @@ function confirmForget() {
                 <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                 <button type="button" @click="forgetTarget = null" aria-label="Close"
                         class="op-press absolute right-3 top-3 hidden size-9 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger sm:flex">
-                    <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                        <path d="M5 5l10 10M15 5L5 15" />
-                    </svg>
+                    <Icon name="x-small" class="size-5" />
                 </button>
                 <h2 class="pr-10 text-[15px] font-semibold text-ink">Remove &ldquo;{{ forgetTarget.name }}&rdquo; from this list?</h2>
                 <p class="mt-2 text-[13px] leading-relaxed text-muted">

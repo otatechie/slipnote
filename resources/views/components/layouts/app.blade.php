@@ -54,7 +54,7 @@
                 $footLink = 'inline-flex min-h-11 items-center gap-1 text-[13px] text-muted hover:text-ink sm:min-h-0 sm:py-1';
                 // 24px to look at, but the invisible ::before stretches each tap target to 44px tall on phones.
                 $themeBtn = 'relative inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted transition before:absolute before:inset-x-0 before:-inset-y-2.5 hover:text-ink aria-pressed:bg-sky aria-pressed:text-ink sm:before:hidden';
-                $newTab = '<svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg><span class="sr-only">(opens in a new tab)</span>';
+                $newTab = \App\Support\Icon::svg('arrow-up-right', 'size-3').'<span class="sr-only">(opens in a new tab)</span>';
             @endphp
             <div class="mx-auto flex max-w-5xl flex-col items-center gap-3 px-5 sm:px-6 lg:flex-row lg:justify-between lg:gap-8">
                 <p class="order-2 text-[13px] text-muted lg:order-1">&copy; {{ date('Y') }} SlipNote</p>
@@ -77,15 +77,15 @@
 
                 <div data-theme-switch role="group" aria-label="Theme" class="order-3 inline-flex w-fit items-center rounded-full border border-sky bg-surface p-0.5">
                     <button type="button" data-theme-set="system" aria-pressed="false" title="System theme" class="{{ $themeBtn }}">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+                        <x-icon name="monitor" class="size-3" />
                         <span class="sr-only">System</span>
                     </button>
                     <button type="button" data-theme-set="light" aria-pressed="false" title="Light theme" class="{{ $themeBtn }}">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+                        <x-icon name="sun" class="size-3" />
                         <span class="sr-only">Light</span>
                     </button>
                     <button type="button" data-theme-set="dark" aria-pressed="false" title="Dark theme" class="{{ $themeBtn }}">
-                        <svg aria-hidden="true" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8 8 0 1 1 11.2 3 6 6 0 0 0 21 12.8z"/></svg>
+                        <x-icon name="moon" class="size-3" />
                         <span class="sr-only">Dark</span>
                     </button>
                 </div>

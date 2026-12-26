@@ -1,5 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3'
+import Icon from '@/components/Icon.vue'
 
 defineProps({
     course: Object,
@@ -64,16 +65,7 @@ function plural(n, word) {
     <button v-if="isOwner" type="button" @click.stop.prevent="$emit('edit')"
         :aria-label="`Edit ${course.code}`"
         class="relative z-1 -my-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-neon focus:opacity-100 sm:pointer-fine:my-0 sm:pointer-fine:size-auto sm:pointer-fine:p-1.5 sm:pointer-fine:opacity-0 sm:pointer-fine:focus:opacity-100 sm:pointer-fine:group-hover:opacity-100">
-        <svg aria-hidden="true" class="size-4" viewBox="0 0 20 20" fill="none" stroke="currentColor"
-            stroke-width="1.7">
-            <path d="M13.5 3.5l3 3L7 16l-4 1 1-4 9.5-9.5z" stroke-linecap="round"
-                stroke-linejoin="round" />
-        </svg>
+        <Icon name="pencil" class="size-4" />
     </button>
-    <svg v-else aria-hidden="true"
-        class="size-4 shrink-0 text-muted/50 transition sm:hidden group-hover:translate-x-0.5 group-hover:text-neon"
-        viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round">
-        <path d="M8 6l4 4-4 4" />
-    </svg>
+    <Icon name="chevron-right" class="size-3 shrink-0 text-muted/50 transition sm:hidden group-hover:translate-x-0.5 group-hover:text-neon" v-else />
 </template>
