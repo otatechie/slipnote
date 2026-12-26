@@ -5,9 +5,9 @@ namespace Tests\Feature;
 use Tests\TestCase;
 
 /**
- * Who runs the site and how soon takedowns are reviewed: both come from
- * config, since SlipNote is self-hostable and no deployment should inherit
- * another's name or promise.
+ * Who runs the site, how to reach them, and how soon takedowns are reviewed.
+ * The contact and the review time come from config, since SlipNote is
+ * self-hostable and no deployment should inherit another's promise.
  */
 class OperatorIdentityTest extends TestCase
 {
@@ -19,24 +19,29 @@ class OperatorIdentityTest extends TestCase
         $this->get('/terms')->assertOk()->assertSee('reviews reports within 3 working days', false);
     }
 
-    public function test_the_operator_is_named_when_set(): void
+    public function test_the_about_page_says_who_runs_it_and_who_pays(): void
     {
-        config(['noteshare.operator_name' => 'Kinetics Worth', 'noteshare.contact_email' => 'hello@example.com']);
+        config(['noteshare.contact_email' => 'hello@example.com']);
 
-        $this->get('/lecturers')->assertOk()
-            ->assertSee('Who runs SlipNote')
-            ->assertSee('Kinetics Worth, independently')
-            ->assertSee('hello@example.com')
-            // Named on the lecturers page only, not in every footer.
-            ->assertDontSee('for classes by', false);
+        $this->get('/about')->assertOk()
+            ->assertSee('Ato Augustine')
+            ->assertSee('I pay for the server myself.')
+            ->assertSee('class boards will still be free.')
+            ->assertSee('href="'.route('start').'"', false)
+            ->assertSee('mailto:hello@example.com', false);
+
+        config(['noteshare.contact_email' => null]);
+        $this->get('/about')->assertOk()->assertDontSee('mailto:', false);
     }
 
-    public function test_no_name_is_shown_when_none_is_set(): void
+    public function test_the_about_page_is_reached_from_the_footer_and_the_lecturers_page(): void
     {
-        config(['noteshare.operator_name' => null]);
+        $link = 'href="'.route('about').'"';
 
+        $this->get('/')->assertOk()->assertSee($link, false);
         $this->get('/lecturers')->assertOk()
-            ->assertDontSee('Who runs SlipNote');
+            ->assertSee('run by one person, not by a university')
+            ->assertSee('Who runs it, and who pays');
     }
 
     public function test_the_footer_carries_this_years_colophon(): void

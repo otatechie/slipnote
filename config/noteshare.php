@@ -18,10 +18,7 @@ return [
     // Empty: /demo is a 404 and the schools page doesn't offer it.
     'demo_board' => env('DEMO_BOARD'),
 
-    // Who runs this deployment (footer, /lecturers); empty hides it, as
-    // SlipNote is self-hostable. The takedown time is promised publicly:
-    // only promise what you keep.
-    'operator_name' => env('OPERATOR_NAME'),
+    // How soon reports are reviewed. Promised publicly: only promise what you keep.
     'takedown_turnaround' => env('TAKEDOWN_TURNAROUND', '3 working days'),
 
     // Per-board byte and file-count caps, and the host free-space floor.

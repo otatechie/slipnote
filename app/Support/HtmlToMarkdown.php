@@ -9,7 +9,7 @@ use DOMText;
 use DOMXPath;
 
 /**
- * The public pages (home, lecturers, schools, legal) as Markdown, read from
+ * The public pages (home, about, lecturers, schools, legal) as Markdown, read from
  * their own HTML so the two never drift. It keeps what a screen reader hears
  * on a wide screen: icons marked aria-hidden, copies shown only on phones and
  * form controls drop out; sr-only words stay, since they say what an icon shows.

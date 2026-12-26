@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 class NegotiatesMarkdown
 {
     /** Blade pages, turned into Markdown from their own HTML. */
-    private const PAGES = ['welcome', 'privacy', 'terms', 'lecturers', 'schools'];
+    private const PAGES = ['welcome', 'about', 'privacy', 'terms', 'lecturers', 'schools'];
 
     /** Board pages, whose controllers write their own Markdown. */
     private const BOARD_PAGES = ['courses.index', 'course.show'];

@@ -43,6 +43,7 @@ Route::post('/suggestions', [SuggestionController::class, 'store'])->name('sugge
 Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::get('/manifest.webmanifest', [ManifestController::class, 'site'])->name('manifest');
 Route::view('/terms', 'legal.terms')->name('terms');
+Route::view('/about', 'about')->name('about');
 Route::view('/lecturers', 'lecturers')->name('lecturers');
 Route::get('/schools', [SchoolInquiryController::class, 'show'])->name('schools');
 Route::post('/schools', [SchoolInquiryController::class, 'store'])->name('schools.store');

@@ -55,17 +55,9 @@
         </a>
     </section>
 
-    @if (filled(config('noteshare.operator_name')))
-        <section class="mt-8">
-            <h2 class="text-[17px] font-semibold text-ink">Who runs SlipNote</h2>
-            <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
-                {{ config('noteshare.operator_name') }}, independently: not a university service, and nobody pays to see what's on a board.
-                @if (filled(config('noteshare.contact_email')))
-                    Questions or concerns:
-                    <a href="mailto:{{ config('noteshare.contact_email') }}" class="font-semibold text-neon hover:underline">{{ config('noteshare.contact_email') }}</a>.
-                @endif
-            </p>
-        </section>
-    @endif
+    <p class="mt-8 text-[15px] leading-relaxed text-muted">
+        SlipNote is run by one person, not by a university.
+        <a href="{{ route('about') }}" class="font-semibold text-neon hover:underline">Who runs it, and who pays</a>
+    </p>
 </div>
 </x-layouts.app>

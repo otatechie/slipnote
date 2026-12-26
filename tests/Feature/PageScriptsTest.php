@@ -44,7 +44,7 @@ class PageScriptsTest extends TestCase
 
     public static function bladePages(): array
     {
-        return array_map(fn ($path) => [$path], ['/', '/lecturers', '/schools', '/privacy', '/terms', '/operator']);
+        return array_map(fn ($path) => [$path], ['/', '/about', '/lecturers', '/schools', '/privacy', '/terms', '/operator']);
     }
 
     public function test_an_inertia_page_loads_the_app(): void

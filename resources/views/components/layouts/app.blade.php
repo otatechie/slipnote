@@ -66,6 +66,7 @@
                         <a href="{{ route('schools') }}" class="{{ $footLink }}">For schools</a>
                     </span>
                     <span class="flex items-center gap-x-4 sm:gap-x-5">
+                        <a href="{{ route('about') }}" class="{{ $footLink }}">About</a>
                         <a href="{{ route('privacy') }}" class="{{ $footLink }}">Privacy</a>
                         <a href="{{ route('terms') }}" class="{{ $footLink }}">Terms</a>
                         <a href="https://github.com/otatechie/slipnote" class="{{ $footLink }}" target="_blank" rel="noopener noreferrer">GitHub {!! $newTab !!}</a>

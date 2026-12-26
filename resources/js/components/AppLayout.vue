@@ -39,6 +39,7 @@ const themeBtn = 'relative inline-flex size-6 cursor-pointer items-center justif
                         <button type="button" @click="openSuggest()" :class="[footLink, 'cursor-pointer']">Suggest a feature</button>
                     </span>
                     <span class="flex items-center gap-x-4 sm:gap-x-5">
+                        <a href="/about" :class="footLink">About</a>
                         <a href="/privacy" :class="footLink">Privacy</a>
                         <a href="/terms" :class="footLink">Terms</a>
                     </span>

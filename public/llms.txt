@@ -7,6 +7,7 @@ A class rep, teacher or lecturer makes a board, adds a course for each subject, 
 ## Pages
 
 - [Home](https://slipnote.co/): what SlipNote is, how it works, and common questions
+- [About](https://slipnote.co/about): who runs SlipNote, why it was made, and who pays for it
 - [For lecturers](https://slipnote.co/lecturers): how course material is handled, and how to have it removed
 - [For schools](https://slipnote.co/schools): boards for every class in a school
 - [Privacy](https://slipnote.co/privacy): what SlipNote stores and for how long

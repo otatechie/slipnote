@@ -50,7 +50,7 @@ class MarkdownForAgentsTest extends TestCase
 
     public function test_public_pages_answer_in_markdown_when_asked(): void
     {
-        foreach (['welcome', 'lecturers', 'schools', 'privacy', 'terms'] as $name) {
+        foreach (['welcome', 'about', 'lecturers', 'schools', 'privacy', 'terms'] as $name) {
             $response = $this->get(route($name), self::AGENT)->assertOk();
 
             $this->assertStringStartsWith('text/markdown', $response->headers->get('Content-Type'), $name);

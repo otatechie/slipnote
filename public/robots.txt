@@ -6,6 +6,7 @@
 User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /$
+Allow: /about$
 Allow: /privacy$
 Allow: /terms$
 Allow: /lecturers$
