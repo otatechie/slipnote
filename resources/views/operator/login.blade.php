@@ -9,7 +9,7 @@
         <h1 class="op-title text-[2.15rem] font-bold text-ink">Operator</h1>
     </header>
 
-    <form method="POST" action="{{ route('operator.login') }}" class="op-card flex flex-col gap-4 p-5 sm:p-6">
+    <form method="POST" action="{{ route('operator.login', request()->only('tab')) }}" class="op-card flex flex-col gap-4 p-5 sm:p-6">
         @csrf
         <div>
             <label for="secret" class="mb-1.5 block text-[13px] font-semibold text-ink">Operator secret</label>

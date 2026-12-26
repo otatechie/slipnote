@@ -14,6 +14,7 @@ use App\Services\TelegramNotifier;
 use App\Support\ClientKey;
 use App\Support\MailBudget;
 use App\Support\OperatorSession;
+use App\Support\VisitTally;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -88,6 +89,7 @@ class OperatorController extends Controller
         $materials = Material::query()
             ->whereHas('reports')
             ->withCount('reports')
+            ->withMin('reports', 'created_at')
             ->withExists(['reports as serious_report' => fn ($q) => self::seriousReason($q)])
             ->with(['reports' => fn ($q) => $q->latest()->limit(20), 'course.workspace'])
             ->orderByDesc('serious_report')
@@ -170,7 +172,7 @@ class OperatorController extends Controller
             'undo' => $undo !== null && self::undoTab($undo) === $this->tab($request) ? $undo : null,
             'ambassadors' => $ambassadors = Ambassador::query()->orderBy('name')->get(),
             'ambassadorRows' => $this->ambassadorRows($ambassadors),
-            'visitors' => $this->tab($request) === 'visitors' ? $this->visitorStats() : null,
+            'visitors' => $this->tab($request) === 'visitors' ? $this->visitorStats($request->query('of') === 'home' ? 'home' : 'boards') : null,
             'suggestions' => $this->tab($request) === 'suggestions' ? $this->describeSuggestions(Suggestion::latest()->limit(100)->get()) : collect(),
             'inboxCount' => Suggestion::count(),
             'setupWarnings' => $this->setupWarnings($request),
@@ -295,6 +297,8 @@ class OperatorController extends Controller
     /** The window the Visitors tab covers. Long enough to span a teaching block. */
     private const VISITOR_DAYS = 30;
 
+    private const VISITOR_SCOPES = ['boards' => 'Visits to boards', 'home' => 'Visits to the home and “Create a board” pages'];
+
     /** Boards tab sorts: key => label. The first is the default. */
     private const BOARD_SORTS = [
         'visited' => 'Most visited',
@@ -320,33 +324,62 @@ class OperatorController extends Controller
         return array_filter(['tab' => 'boards', 'q' => $q, 'sort' => $sort === self::DEFAULT_BOARD_SORT ? null : $sort, 'empty' => $showEmpty ? 1 : null] + $extra);
     }
 
-    private function visitorStats(): array
+    /**
+     * Visits to boards, or to the home and "Create a board" pages. Never added
+     * together: a class using its board and a stranger looking at the home
+     * page are different news. Empty when nothing was counted at all.
+     *
+     * @return array<string, mixed>
+     */
+    private function visitorStats(string $scope): array
     {
+        $firstDay = DB::table('visit_tallies')->min('day');
         $since = now()->subDays(self::VISITOR_DAYS - 1)->toDateString();
-        $base = fn () => DB::table('visit_tallies')->where('day', '>=', $since);
+        $before = now()->subDays(self::VISITOR_DAYS * 2 - 1)->toDateString();
 
-        $sum = fn (string $column, int $limit) => $base()
-            ->select($column, DB::raw('SUM(arrivals) as total'))
-            ->groupBy($column)
-            ->orderByDesc('total')
-            ->limit($limit)
-            ->get();
+        [$bots, $visits] = DB::table('visit_tallies')
+            ->where('day', '>=', $before)
+            ->selectRaw('day, workspace_id > 0 as on_board, country, source, SUM(arrivals) as total')
+            ->groupBy('day', 'on_board', 'country', 'source')
+            ->get()
+            ->partition(fn ($r) => VisitTally::looksAutomated($r->source));
+        [$visits, $earlier] = $visits->partition(fn ($r) => $r->day >= $since);
+        $bots = $bots->where('day', '>=', $since);
+
+        if ($visits->isEmpty() && $bots->isEmpty()) {
+            return [];
+        }
+
+        $in = fn (string $key) => fn ($r) => (bool) $r->on_board === ($key === 'boards');
+        $shown = $visits->filter($in($scope));
+        $daily = [];
+        for ($i = self::VISITOR_DAYS - 1; $i >= 0; $i--) {
+            $daily[now()->subDays($i)->toDateString()] = 0;
+        }
+        foreach ($shown as $r) {
+            $daily[$r->day] = ($daily[$r->day] ?? 0) + (int) $r->total;
+        }
+
+        $list = fn (string $column, callable $label) => $shown->groupBy($column)
+            ->map(fn ($rows, $value) => ['label' => $label((string) $value), 'total' => (int) $rows->sum('total')])
+            ->sortByDesc('total')
+            ->values();
 
         return [
             'days' => self::VISITOR_DAYS,
-            'total' => (int) $base()->sum('arrivals'),
-            'first_day' => DB::table('visit_tallies')->min('day'),
-            'countries' => $sum('country', 15)->map(fn ($r) => [
-                'code' => $r->country,
-                'label' => self::countryLabel($r->country),
-                'total' => (int) $r->total,
-            ]),
-            'sources' => $sum('source', 1000)
-                ->groupBy(fn ($r) => filter_var($r->source, FILTER_VALIDATE_IP) ? 'other' : $r->source)
-                ->map(fn ($rows, $source) => ['source' => $source, 'total' => (int) $rows->sum('total')])
-                ->sortByDesc('total')
-                ->take(12)
-                ->values(),
+            'scope' => $scope,
+            'scopes' => collect(self::VISITOR_SCOPES)->map(fn ($label, $key) => [
+                'label' => $label,
+                'total' => (int) $visits->filter($in($key))->sum('total'),
+                // Only against a full window: counting part of one would read as growth.
+                'before' => $firstDay <= $before ? (int) $earlier->filter($in($key))->sum('total') : null,
+            ])->all(),
+            'total' => (int) $shown->sum('total'),
+            'daily' => $daily,
+            'countries' => $list('country', self::countryLabel(...)),
+            'sources' => $list('source', VisitTally::sourceLabel(...)),
+            'bots' => (int) $bots->sum('total'),
+            'first_day' => $firstDay,
         ];
     }
 
@@ -481,7 +514,8 @@ class OperatorController extends Controller
             $request->session()->regenerate(); // anti-fixation on privilege change
             session([OperatorSession::KEY => OperatorSession::fingerprint()]);
 
-            return redirect()->route('operator.dashboard');
+            // Back to the tab the link was for, not always Reports.
+            return $this->dashboardRedirect($request);
         }
 
         RateLimiter::hit($key, 600);

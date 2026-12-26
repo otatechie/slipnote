@@ -46,6 +46,18 @@ class VisitTally
             ?? (isset(self::KNOWN_SOURCES[$source]) || in_array($source, ['direct', 'other', 'ambassador'], true) ? ucfirst($source) : $source);
     }
 
+    /**
+     * Sources no person arrives from: a bare IP address (scanners walking the
+     * internet, stored as "other"), somebody's test machine, referrer spam.
+     * Still counted, so the rule can change; only left out of the Visitors tab.
+     */
+    public static function looksAutomated(string $source): bool
+    {
+        return $source === 'other'
+            || filter_var($source, FILTER_VALIDATE_IP) !== false
+            || (bool) preg_match('/^localhost$|\.(localhost|local|test)$|promoteyoursite/', $source);
+    }
+
     public static function isBot(Request $request): bool
     {
         $agent = (string) $request->userAgent();

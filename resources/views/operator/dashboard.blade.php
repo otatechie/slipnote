@@ -283,65 +283,13 @@
     @endif
 
     @if ($tab === 'visitors')
-    @if ($visitors['total'] === 0)
+    @if ($visitors === [])
         <div class="op-card px-5 py-4">
             <p class="text-[14px] text-muted"><span class="font-semibold text-ink">No visits counted yet.</span> Counting starts with the next one.</p>
             <p class="mt-1 text-[12px] text-muted">Countries need Cloudflare in front of the site and its ranges in TRUSTED_PROXIES; without them every country reads Unknown.</p>
         </div>
     @else
-        <p class="mb-4 text-[13px] text-muted">
-            <span class="font-semibold text-ink">{{ number_format($visitors['total']) }} {{ Str::plural('visit', $visitors['total']) }}</span>
-            in the last {{ $visitors['days'] }} days.
-            @if ($visitors['first_day'] && $visitors['first_day'] > now()->subDays($visitors['days'])->toDateString())
-                Counting since {{ \Illuminate\Support\Carbon::parse($visitors['first_day'])->isoFormat('MMM D') }}.
-            @endif
-        </p>
-
-        @php
-            $share = fn ($n) => max(1, (int) round($n / max(1, $visitors['total']) * 100)).'%';
-        @endphp
-        <div class="grid gap-5 sm:grid-cols-2">
-            <section>
-                <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">Countries</h2>
-                @if ($visitors['countries']->count() === 1 && $visitors['countries']->first()['code'] === '')
-                    <div class="op-card px-4 py-3">
-                        <p class="text-[13px] text-muted"><span class="font-semibold text-ink">Not known yet.</span> Countries come from Cloudflare, and are only believed once its ranges are in TRUSTED_PROXIES.</p>
-                    </div>
-                @else
-                    <div class="op-card overflow-hidden">
-                        @foreach ($visitors['countries'] as $row)
-                            @unless ($loop->first)
-                                <hr class="border-sky/40">
-                            @endunless
-                            <div class="op-row flex items-center justify-between gap-3">
-                                <span class="truncate text-[14px] text-ink">{{ $row['label'] }}</span>
-                                <span class="shrink-0 text-[13px] tabular-nums text-muted"><span class="font-semibold text-ink">{{ number_format($row['total']) }}</span> · {{ $share($row['total']) }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-                @endif
-            </section>
-            <section>
-                <h2 class="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">How they found it</h2>
-                <div class="op-card overflow-hidden">
-                    @foreach ($visitors['sources'] as $row)
-                        @unless ($loop->first)
-                            <hr class="border-sky/40">
-                        @endunless
-                        <div class="op-row flex items-center justify-between gap-3">
-                            <span class="truncate text-[14px] text-ink">{{ \App\Support\VisitTally::sourceLabel($row['source']) }}</span>
-                            <span class="shrink-0 text-[13px] tabular-nums text-muted"><span class="font-semibold text-ink">{{ number_format($row['total']) }}</span> · {{ $share($row['total']) }}</span>
-                        </div>
-                    @endforeach
-                </div>
-                @if ($visitors['sources']->contains('source', 'direct') || $visitors['sources']->contains('source', 'other'))
-                    <p class="mt-2 text-[12px] text-muted">
-                        @if ($visitors['sources']->contains('source', 'direct')) “Direct” is a typed link, a QR scan, or an app that hides itself, often WhatsApp. @endif
-                        @if ($visitors['sources']->contains('source', 'other')) “Other” came by the site’s own IP address. @endif
-                    </p>
-                @endif
-            </section>
-        </div>
+        @include('operator.visitors')
     @endif
     @endif
 
@@ -727,12 +675,16 @@
             <p class="mb-3 text-[13px] text-muted">Showing the top {{ $materials->count() }} of {{ $reportedTotal }}; clear these to see the rest.</p>
         @endif
         @php
-            // Copyright and harm are a list of their own, read first. A course can appear in both,
-            // because "Dismiss all" must never reach a serious report.
+            // Copyright and harm are a list of their own, read first, one file at a time: a course
+            // heading is only there to carry "Dismiss all", which must never reach a serious report.
             $reportSections = $reportGroups->groupBy(fn ($g) => $g->first()->serious_report ? 'serious' : 'other');
+            if ($reportSections->has('serious')) {
+                $reportSections['serious'] = $reportSections['serious']->flatten(1)->map(fn ($m) => collect([$m]));
+            }
             // The reason picked stands out; the reporter's own words follow in quotes.
             $reasonText = function (?string $reason, ?int $limit = null): \Illuminate\Support\HtmlString {
                 [$label, $note] = \App\Models\Report::splitReason($reason);
+                $label = \App\Models\Report::shortLabel($label, $note);
                 $note = $note !== null && $limit ? Str::limit($note, $limit) : $note;
 
                 return new \Illuminate\Support\HtmlString(implode(' ', array_filter([
@@ -761,7 +713,6 @@
                     $reasonsHere = $allReports->pluck('reason')->unique();
                     // Five files flagged for one reason need saying once.
                     $sharedReason = $group->count() > 1 && $reasonsHere->count() === 1 ? $reasonsHere->first() : null;
-                    $canDismissAll = $group->count() > 1 && ! $first->serious_report;
                 @endphp
                 <section>
                     {{-- Several files from one course share a heading; a lone file says where it's from in its own row. --}}
@@ -772,43 +723,37 @@
                                 <a href="{{ $boardUrl }}" class="underline-offset-4 hover:underline">{{ $workspace->name }}</a>
                                 <span aria-hidden="true" class="text-muted/50">·</span>
                                 <a href="{{ $courseUrl }}" class="underline-offset-4 hover:underline">{{ $course->code }}</a>
-                                @unless ($canDismissAll)
-                                    <span aria-hidden="true" class="text-muted/50">·</span>
-                                    <span class="font-medium text-muted">{{ $group->count() }} files</span>
-                                @endunless
                             </p>
                             @if ($sharedReason)
                                 <p class="mt-1 text-[13px] leading-snug text-muted">{{ $reasonText($sharedReason) }}</p>
                             @endif
                         </div>
-                        @if ($canDismissAll)
-                            <button type="button" data-dialog-open="dismiss-all-{{ $groupKey }}"
-                                    class="op-press -mr-3.5 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-semibold text-muted hover:bg-sky/40 hover:text-ink sm:mr-0 sm:h-8 sm:text-[12px]">
-                                Dismiss all {{ $group->count() }}
-                            </button>
-                            <dialog id="dismiss-all-{{ $groupKey }}"
-                                    class="op-dialog m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 shadow-2xl">
-                                <div class="px-6 py-6">
-                                    <h2 class="text-[16px] font-bold tracking-tight text-ink">Dismiss all {{ $group->count() }}?</h2>
-                                    <p class="mt-1 text-[13px] text-muted">{{ $course->code }} · {{ $workspace->name }}</p>
-                                    <p class="mt-3 text-[13px] leading-relaxed text-ink/80">This clears the reports on these files. They stay up and visible to everyone. You can undo for 5 minutes, or until your next change.</p>
-                                    <div class="mt-5 flex items-center justify-end gap-2">
-                                        <button type="button" data-dialog-close
-                                                class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-semibold text-muted">Cancel</button>
-                                        <form method="POST" action="{{ route('operator.dismiss-many') }}">
-                                            @csrf
-                                            @foreach ($group as $material)
-                                                <input type="hidden" name="ids[]" value="{{ $material->id }}">
-                                            @endforeach
-                                            <button type="submit"
-                                                    class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
-                                                Dismiss all {{ $group->count() }}
-                                            </button>
-                                        </form>
-                                    </div>
+                        <button type="button" data-dialog-open="dismiss-all-{{ $groupKey }}"
+                                class="op-press -mr-3.5 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-semibold text-muted hover:bg-sky/40 hover:text-ink sm:mr-0 sm:h-8 sm:text-[12px]">
+                            Dismiss all {{ $group->count() }}
+                        </button>
+                        <dialog id="dismiss-all-{{ $groupKey }}"
+                                class="op-dialog m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 shadow-2xl">
+                            <div class="px-6 py-6">
+                                <h2 class="text-[16px] font-bold tracking-tight text-ink">Dismiss all {{ $group->count() }}?</h2>
+                                <p class="mt-1 text-[13px] text-muted">{{ $course->code }} · {{ $workspace->name }}</p>
+                                <p class="mt-3 text-[13px] leading-relaxed text-ink/80">This clears the reports on these files. They stay up and visible to everyone. You can undo for 5 minutes, or until your next change.</p>
+                                <div class="mt-5 flex items-center justify-end gap-2">
+                                    <button type="button" data-dialog-close
+                                            class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-semibold text-muted">Cancel</button>
+                                    <form method="POST" action="{{ route('operator.dismiss-many') }}">
+                                        @csrf
+                                        @foreach ($group as $material)
+                                            <input type="hidden" name="ids[]" value="{{ $material->id }}">
+                                        @endforeach
+                                        <button type="submit"
+                                                class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
+                                            Dismiss all {{ $group->count() }}
+                                        </button>
+                                    </form>
                                 </div>
-                            </dialog>
-                        @endif
+                            </div>
+                        </dialog>
                     </div>
                     @endif
 
@@ -825,14 +770,36 @@
                         @endunless
                         <div class="op-row flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-[15px] font-semibold tracking-tight text-ink">{{ $material->displayName() }}</p>
-                                {{-- Why it was reported comes first: it's what the decision rests on. --}}
+                                {{-- One line where it fits; the source drops under a long title. --}}
+                                <div class="flex flex-wrap items-baseline gap-x-2.5">
+                                    <p class="max-w-full truncate text-[15px] font-semibold tracking-tight text-ink">{{ $material->displayName() }}</p>
+                                    <p class="text-[12px] text-muted [&>span]:whitespace-nowrap">
+                                        @if ($group->count() === 1)
+                                            <a href="{{ $boardUrl }}" class="underline-offset-4 hover:text-ink hover:underline">{{ $workspace->name }}</a> ·
+                                            <a href="{{ $courseUrl }}" class="whitespace-nowrap underline-offset-4 hover:text-ink hover:underline">{{ $course->code }}</a> ·
+                                        @endif
+                                        {{-- "+1 more" counts the reasons, so this is only for reports that came without one. --}}
+                                        @if ($material->reports_count > max(1, $reasons->count()))
+                                            <span>{{ $material->reports_count }} reports</span> ·
+                                        @endif
+                                        {{-- From the first report, which is when the promised review time started. --}}
+                                        @php $firstReported = \Illuminate\Support\Carbon::parse($material->reports_min_created_at); @endphp
+                                        {{-- One span, so a narrow screen never starts a line with "· overdue".
+                                             Not red: that's Remove's, and a backlog would fill the page with it. --}}
+                                        <span>{{ $ago('', $firstReported, 'First reported '.$firstReported->isoFormat('MMM D')) }}
+                                        @if (\App\Models\Report::overdueSince($firstReported))
+                                            <span class="text-ink" title="Reviews are promised within {{ config('noteshare.takedown_turnaround') }}">· overdue</span>
+                                        @endif
+                                        </span>
+                                    </p>
+                                </div>
+                                {{-- Why it was reported: what the decision rests on. --}}
                                 @if ($reasons->count() === 1 && ! $sharedReason)
                                     <p class="mt-0.5 text-[13px] leading-snug text-muted">{{ $reasonText($latest->reason) }}</p>
                                 @elseif ($reasons->count() > 1)
                                     <details class="group mt-0.5">
                                         <summary class="flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] leading-snug text-muted marker:hidden sm:flex-nowrap">
-                                            <span class="line-clamp-2 min-w-0 basis-full sm:basis-auto sm:truncate">{{ $reasonText($latest->reason, 70) }}</span>
+                                            <span class="line-clamp-2 min-w-0 basis-full sm:basis-auto sm:truncate">{{ $reasonText($latest->reason, 100) }}</span>
                                             <span class="shrink-0 whitespace-nowrap font-medium text-ink/80">+{{ $reasons->count() - 1 }} more</span>
                                             <x-icon name="chevron-down" class="size-2.5 shrink-0 transition-transform duration-150 group-open:rotate-180 ease-(--ease-out)" />
                                         </summary>
@@ -845,17 +812,6 @@
                                         </ul>
                                     </details>
                                 @endif
-                                <p class="mt-1 text-[12px] text-muted [&>span]:whitespace-nowrap">
-                                    @if ($group->count() === 1)
-                                        <a href="{{ $boardUrl }}" class="underline-offset-4 hover:text-ink hover:underline">{{ $workspace->name }}</a> ·
-                                        <a href="{{ $courseUrl }}" class="whitespace-nowrap underline-offset-4 hover:text-ink hover:underline">{{ $course->code }}</a> ·
-                                    @endif
-                                    {{-- "+1 more" counts the reasons, so this is only for reports that came without one. --}}
-                                    @if ($material->reports_count > max(1, $reasons->count()))
-                                        <span>{{ $material->reports_count }} reports</span> ·
-                                    @endif
-                                    {{ $ago('', $material->reports->max('created_at')) }}
-                                </p>
                             </div>
 
                             <div class="flex shrink-0 items-center gap-1 sm:justify-end">

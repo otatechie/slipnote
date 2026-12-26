@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class Report extends Model
 {
@@ -37,6 +38,38 @@ class Report extends Model
         }
 
         return [null, $reason];
+    }
+
+    /** The reason as the operator needs it: the form's longer wording is for students. */
+    public static function shortLabel(?string $label, ?string $note): ?string
+    {
+        return match (true) {
+            $label === "Copyright — shouldn't be shared" => 'Copyright',
+            // The note says what it is; "Other" in front of it says nothing.
+            $label === 'Other' && filled($note) => null,
+            default => $label,
+        };
+    }
+
+    /**
+     * Whether a file first reported then has waited longer than the review time
+     * the site promises (TAKEDOWN_TURNAROUND, free text such as "3 working
+     * days"). Wording it can't read never counts as late.
+     */
+    public static function overdueSince(Carbon $firstReported): bool
+    {
+        if (! preg_match('/^(\d+)\s+(working day|business day|day|hour|week)s?$/i', trim((string) config('noteshare.takedown_turnaround')), $m)) {
+            return false;
+        }
+
+        $due = match (strtolower($m[2])) {
+            'working day', 'business day' => $firstReported->copy()->addWeekdays((int) $m[1]),
+            'day' => $firstReported->copy()->addDays((int) $m[1]),
+            'hour' => $firstReported->copy()->addHours((int) $m[1]),
+            'week' => $firstReported->copy()->addWeeks((int) $m[1]),
+        };
+
+        return $due->isPast();
     }
 
     public function material(): BelongsTo

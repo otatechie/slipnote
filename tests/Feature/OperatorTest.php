@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Services\TelegramNotifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -77,8 +78,8 @@ class OperatorTest extends TestCase
             ->assertOk()
             ->assertSee('MATH 251')   // course code leads the title so rows distinguish
             ->assertSee('spam')       // the report reason
-            // Why, then where from, then the file itself ahead of the decision.
-            ->assertSeeInOrder(['“spam”', 'Test Workspace', '>Open</a>', '>Dismiss</button>', '>Remove</button>'], false)
+            // Where from, then why, then the file itself ahead of the decision.
+            ->assertSeeInOrder(['Test Workspace', '“spam”', '>Open</a>', '>Dismiss</button>', '>Remove</button>'], false)
             ->assertSee('Test Workspace', false)
             ->assertSee(route('course.show', ['workspace' => $this->workspace->slug, 'slug' => 'math-251']), false);
     }
@@ -566,6 +567,65 @@ class OperatorTest extends TestCase
         $this->assertLessThan(strpos($html, '“spam”'), strpos($html, 'Other reports'));
         // The reason picked and the reporter's note are told apart.
         $this->assertStringContainsString('<span class="font-medium text-ink">Inappropriate or offensive</span> “A face on page two.”', $html);
+    }
+
+    public function test_serious_reports_from_one_course_each_say_where_they_are_from(): void
+    {
+        $this->material->reports()->delete();
+        $this->reportedFile('pirated-one', "Copyright — shouldn't be shared — From the textbook.");
+        $this->reportedFile('pirated-two', "Copyright — shouldn't be shared");
+
+        $html = $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
+            ->get(route('operator.dashboard'))->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('Dismiss all', $html);
+        $this->assertSame(2, substr_count($html, '>MATH 251</a>'));
+        $this->assertStringContainsString('>Copyright</span> “From the textbook.”', $html);
+        $this->assertStringNotContainsString('be shared', $html);
+    }
+
+    public function test_the_dashboard_shortens_the_reason_picked(): void
+    {
+        $this->assertSame('Copyright', Report::shortLabel("Copyright — shouldn't be shared", null));
+        // A note says what "Other" is; without one, "Other" is all there is.
+        $this->assertNull(Report::shortLabel('Other', 'It won’t open.'));
+        $this->assertSame('Other', Report::shortLabel('Other', null));
+        $this->assertSame('Spam', Report::shortLabel('Spam', 'Adverts.'));
+        $this->assertNull(Report::shortLabel(null, 'spam'));
+        // Matched by its wording, so a change to the form has to reach it.
+        $this->assertContains("Copyright — shouldn't be shared", Report::REASONS);
+        $this->assertContains('Other', Report::REASONS);
+    }
+
+    public function test_a_report_is_overdue_after_the_promised_review_time(): void
+    {
+        $thursday = Carbon::parse('2026-03-05 09:00');
+        config(['noteshare.takedown_turnaround' => '3 working days']);
+
+        // The weekend doesn't count: due on Tuesday, not Sunday.
+        $this->travelTo(Carbon::parse('2026-03-10 08:59'));
+        $this->assertFalse(Report::overdueSince($thursday));
+        $this->travelTo(Carbon::parse('2026-03-10 09:01'));
+        $this->assertTrue(Report::overdueSince($thursday));
+
+        foreach (['6 days' => false, '4 days' => true, '48 hours' => true, '1 week' => false, 'a few days' => false, '' => false] as $promise => $late) {
+            config(['noteshare.takedown_turnaround' => $promise]);
+            $this->assertSame($late, Report::overdueSince($thursday), "Promise: {$promise}");
+        }
+    }
+
+    public function test_overdue_counts_from_the_first_report(): void
+    {
+        $session = ['operator_fp' => hash('sha256', 'op-secret')];
+        config(['noteshare.takedown_turnaround' => '3 working days']);
+
+        $this->withSession($session)->get(route('operator.dashboard'))->assertOk()->assertDontSee('· overdue');
+
+        // A second report today doesn't restart the clock.
+        $this->material->reports()->first()->forceFill(['created_at' => now()->subWeeks(2)])->saveQuietly();
+        $this->material->reports()->create(['reason' => 'Spam']);
+        $this->withSession($session)->get(route('operator.dashboard'))->assertOk()
+            ->assertSee('· overdue')->assertSee('2 weeks ago');
     }
 
     public function test_a_report_count_shows_only_when_some_came_without_a_reason(): void

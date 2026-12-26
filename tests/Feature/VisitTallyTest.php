@@ -154,29 +154,119 @@ class VisitTallyTest extends TestCase
 
     // --- Operator view ---
 
-    public function test_the_visitors_tab_shows_countries_and_sources(): void
+    private function tally(int $daysAgo, string $source, int $arrivals, string $country = 'GH', ?int $board = null): void
+    {
+        DB::table('visit_tallies')->insert([
+            'day' => now()->subDays($daysAgo)->toDateString(), 'workspace_id' => $board ?? $this->workspace->id,
+            'country' => $country, 'source' => $source, 'arrivals' => $arrivals,
+        ]);
+    }
+
+    private function visitorsTab(array $query = [])
     {
         config(['noteshare.operator_secret' => 'op-secret']);
-        DB::table('visit_tallies')->insert([
-            ['day' => now()->toDateString(), 'workspace_id' => $this->workspace->id, 'country' => 'SA', 'source' => 'direct', 'arrivals' => 7],
-            ['day' => now()->toDateString(), 'workspace_id' => 0, 'country' => 'GH', 'source' => 'google', 'arrivals' => 2],
-            // Outside the window: never shown.
-            ['day' => now()->subDays(40)->toDateString(), 'workspace_id' => 0, 'country' => 'NG', 'source' => 'old-site.example', 'arrivals' => 99],
-        ]);
 
-        $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
-            ->get(route('operator.dashboard', ['tab' => 'visitors']))
-            ->assertOk()
-            ->assertSee('9 visits')
+        return $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])
+            ->get(route('operator.dashboard', ['tab' => 'visitors'] + $query))
+            ->assertOk();
+    }
+
+    public function test_the_visitors_tab_keeps_boards_and_the_home_page_apart(): void
+    {
+        $this->tally(0, 'direct', 7, 'SA');
+        $this->tally(0, 'google', 2, 'GH', board: 0);
+        // Outside the window: never shown.
+        $this->tally(80, 'old-site.example', 99, 'NG');
+
+        $boards = $this->visitorsTab()
+            ->assertSee('Visits to boards')
             ->assertSee('Saudi Arabia')
-            ->assertSee('Ghana')
-            ->assertSee('Google')
-            // The note explains only what's in the list.
             ->assertSee('“Direct” is a typed link')
-            ->assertDontSee('“Other” came by')
+            ->assertDontSee('Ghana')
+            ->assertDontSee('Google')
             // The boards are on the Boards tab, most visited first; not listed twice.
             ->assertDontSee('Test Workspace')
-            ->assertDontSee('old-site.example');
+            ->assertDontSee('old-site.example')
+            ->viewData('visitors');
+        $this->assertSame(7, $boards['total']);
+        $this->assertSame(['boards' => 7, 'home' => 2], array_map(fn ($s) => $s['total'], $boards['scopes']));
+
+        $home = $this->visitorsTab(['of' => 'home'])
+            ->assertSee('Ghana')
+            ->assertSee('Google')
+            ->assertDontSee('Saudi Arabia')
+            ->assertDontSee('“Direct” is a typed link')
+            ->viewData('visitors');
+        $this->assertSame(2, $home['total']);
+    }
+
+    public function test_the_days_and_lists_add_up_to_the_total(): void
+    {
+        foreach (['US', 'GB', 'NL', 'KR', 'BE', 'SA', 'RU'] as $i => $country) {
+            $this->tally($i * 4, "site{$i}.example", 1, $country);
+        }
+        $this->tally(29, 'direct', 300, 'GH');
+
+        $visitors = $this->visitorsTab()
+            ->assertSee('3 more countries')
+            ->assertSee('3 more sources')
+            // One visit in 307 is not 1%.
+            ->assertSee('&lt;1%', false)
+            ->viewData('visitors');
+
+        $this->assertCount(30, $visitors['daily']);
+        foreach (['daily' => array_sum($visitors['daily']), 'countries' => $visitors['countries']->sum('total'), 'sources' => $visitors['sources']->sum('total')] as $list => $sum) {
+            $this->assertSame(307, $sum, $list);
+        }
+    }
+
+    public function test_the_change_is_shown_only_against_a_full_month(): void
+    {
+        $this->tally(0, 'direct', 12);
+        $this->tally(45, 'direct', 9);
+        $this->visitorsTab()->assertDontSee('30 days before')->assertSee('Last 30 days');
+
+        $this->tally(59, 'direct', 1);
+        $this->visitorsTab()->assertSee('Up from 10 in the 30 days before');
+    }
+
+    public function test_probable_bots_are_left_out_and_counted_apart(): void
+    {
+        $this->tally(0, 'direct', 5);
+        foreach (['other', '203.0.113.9', 'localhost', 'promoteyoursitewithpinterest.website'] as $source) {
+            $this->tally(0, $source, 10);
+        }
+
+        $visitors = $this->visitorsTab()
+            ->assertSee('Left out: 40 visits, probably bots.')
+            ->assertDontSee('203.0.113.9')
+            ->assertDontSee('promoteyoursite')
+            ->viewData('visitors');
+        $this->assertSame(5, $visitors['total']);
+
+        foreach (['direct', 'google', 'moodle.example.edu', 'latest.example.com', 'localhost.example.com'] as $source) {
+            $this->assertFalse(VisitTally::looksAutomated($source), $source);
+        }
+    }
+
+    public function test_the_visitors_tab_copes_with_nothing_on_boards(): void
+    {
+        $this->tally(0, 'other', 3);
+
+        $this->visitorsTab()->assertSee('No visits here in the last 30 days.')->assertSee('Left out: 3 visits');
+    }
+
+    public function test_logging_in_opens_the_tab_the_link_was_for(): void
+    {
+        config(['noteshare.operator_secret' => 'op-secret']);
+        $tab = ['tab' => 'visitors'];
+
+        $this->get(route('operator.dashboard', $tab))->assertOk()
+            ->assertSee('action="'.route('operator.login', $tab).'"', false);
+        $this->post(route('operator.login', $tab), ['secret' => 'op-secret'])
+            ->assertRedirect(route('operator.dashboard', $tab));
+        $this->post(route('operator.login', ['tab' => 'nonsense']), ['secret' => 'op-secret'])
+            ->assertRedirect(route('operator.dashboard'));
     }
 
     public function test_sources_are_written_the_way_their_names_are(): void
