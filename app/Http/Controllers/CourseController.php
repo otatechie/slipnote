@@ -12,6 +12,7 @@ use App\Support\LastSeen;
 use App\Support\Markdown;
 use App\Support\MyUploads;
 use App\Support\RecentWorkspaces;
+use App\Support\ShortAge;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -82,30 +83,41 @@ class CourseController extends Controller
             ->pluck('total', 'section');
 
         $isOwner = $this->isOwner();
-        $materials = $query->get()->map(fn ($m) => [
-            'id' => $m->id,
-            'section' => $m->section,
-            'displayName' => $m->displayName(),
-            'original_filename' => $m->original_filename,
-            'fileTypeLabel' => $m->fileTypeLabel(),
-            'file_size' => $m->file_size,
-            // Names given before the field was dropped still show.
-            'uploader_name' => $m->uploader_name,
-            'pinned' => $m->pinned_at !== null,
-            'created_at_human' => $m->created_at->diffInSeconds() < 45
-                ? 'just now'
-                : $m->created_at->diffForHumans(short: true),
-            'is_new' => $m->created_at->getTimestamp() > $newSince,
-            'download_url' => $m->downloadUrl(),
-            'preview_url' => $m->previewUrl(),
-            // Owner mode deletes anything; otherwise only a file this browser uploaded.
-            'delete_url' => match (true) {
-                $isOwner => route('material.destroy', ['material' => $m->id, 'token' => 'owner']),
-                MyUploads::holds($request, $m->manage_token) => route('material.destroy-mine', ['workspace' => $workspace->slug, 'slug' => $course->slug, 'material' => $m->id]),
-                default => null,
-            },
-            'title' => $m->title,
-        ]);
+        // A course can hold 2,000 files, so whatever is the same for every row is
+        // worked out once: route() and Carbon per row took most of the page's time.
+        $now = now()->toDateTimeImmutable();
+        $fileUrl = route('material.download', ['token' => ':token']);
+        $ownerDeleteUrl = route('material.destroy', ['material' => ':id', 'token' => 'owner']);
+        $myDeleteUrl = route('material.destroy-mine', ['workspace' => $workspace->slug, 'slug' => $course->slug, 'material' => ':id']);
+        $mine = array_flip(MyUploads::read($request));
+
+        $materials = $query->get()->map(function ($m) use ($now, $newSince, $isOwner, $mine, $fileUrl, $ownerDeleteUrl, $myDeleteUrl) {
+            $createdAt = $m->created_at->toDateTimeImmutable();
+            $url = filled($m->download_token) ? str_replace(':token', $m->download_token, $fileUrl) : null;
+
+            return [
+                'id' => $m->id,
+                'section' => $m->section,
+                'displayName' => $m->displayName(),
+                'original_filename' => $m->original_filename,
+                'fileTypeLabel' => $m->fileTypeLabel(),
+                'file_size' => $m->file_size,
+                // Names given before the field was dropped still show.
+                'uploader_name' => $m->uploader_name,
+                'pinned' => $m->pinned_at !== null,
+                'created_at_human' => ShortAge::of($createdAt, $now),
+                'is_new' => $createdAt->getTimestamp() > $newSince,
+                'download_url' => $url,
+                'preview_url' => $url !== null && $m->isPreviewable() ? $url.'?view=1' : null,
+                // Owner mode deletes anything; otherwise only a file this browser uploaded.
+                'delete_url' => match (true) {
+                    $isOwner => str_replace(':id', (string) $m->id, $ownerDeleteUrl),
+                    isset($mine[$m->manage_token ?? '']) => str_replace(':id', (string) $m->id, $myDeleteUrl),
+                    default => null,
+                },
+                'title' => $m->title,
+            ];
+        });
 
         return Inertia::render('CoursePage', [
             'workspace' => ['name' => $workspace->name, 'slug' => $workspace->slug],
