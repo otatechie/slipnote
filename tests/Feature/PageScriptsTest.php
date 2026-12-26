@@ -17,6 +17,9 @@ class PageScriptsTest extends TestCase
     {
         parent::setUp();
 
+        // Without a secret /operator is a 404, as on CI, which has no .env.
+        config(['noteshare.operator_secret' => 'test-secret']);
+
         // A dev-server file makes @vite print its tags without a build.
         $this->hotFile = tempnam(sys_get_temp_dir(), 'hot');
         file_put_contents($this->hotFile, 'http://vite.test');
