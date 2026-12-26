@@ -17,6 +17,10 @@ class VisitTally
 
     /** Referring hosts folded into one name, so google.com.gh and google.com.sa read as one. */
     private const KNOWN_SOURCES = [
+        // Specific Google apps before search, so Classroom and Gmail don't look like search results.
+        'google_classroom' => '/^classroom\.google\.com$/',
+        'gmail' => '/^mail\.google\.com$/',
+        'google_docs' => '/^(docs|drive|sites)\.google\.com$/',
         'google' => '/(^|\.)google\.|^com\.google\.android\.googlequicksearchbox$/',
         'bing' => '/(^|\.)bing\.com$/',
         'duckduckgo' => '/(^|\.)duckduckgo\.com$/',
@@ -28,20 +32,31 @@ class VisitTally
         'x' => '/(^|\.)(t\.co|twitter\.com|x\.com)$/',
         'linkedin' => '/(^|\.)(linkedin\.com|lnkd\.in)$/',
         'github' => '/(^|\.)github\.com$/',
+        // The page a new Edge tab opens on.
+        'msn' => '/(^|\.)msn\.com$/',
+        'vk' => '/(^|\.)vk\.(com|ru)$/',
     ];
 
     /** Names whose capitals ucfirst can't guess. */
     private const SOURCE_LABELS = [
+        'google_classroom' => 'Google Classroom',
+        'gmail' => 'Gmail',
+        'google_docs' => 'Google Docs',
         'duckduckgo' => 'DuckDuckGo',
         'chatgpt' => 'ChatGPT',
         'whatsapp' => 'WhatsApp',
         'linkedin' => 'LinkedIn',
         'github' => 'GitHub',
+        'msn' => 'MSN',
+        'vk' => 'VK',
     ];
 
     /** "WhatsApp" from "whatsapp"; a plain host such as "moodle.example.edu" stays as it is. */
     public static function sourceLabel(string $source): string
     {
+        // Counted before its name was known, so stored as the bare host.
+        $source = self::knownSource($source) ?? $source;
+
         return self::SOURCE_LABELS[$source]
             ?? (isset(self::KNOWN_SOURCES[$source]) || in_array($source, ['direct', 'other', 'ambassador'], true) ? ucfirst($source) : $source);
     }
@@ -125,13 +140,18 @@ class VisitTally
             return 'other';
         }
 
+        return self::knownSource($host) ?? substr($host, 0, 64);
+    }
+
+    private static function knownSource(string $host): ?string
+    {
         foreach (self::KNOWN_SOURCES as $name => $pattern) {
             if (preg_match($pattern, $host)) {
                 return $name;
             }
         }
 
-        return substr($host, 0, 64);
+        return null;
     }
 
     private static function referrerHost(Request $request): ?string

@@ -238,7 +238,7 @@ class VisitTallyTest extends TestCase
         }
 
         $visitors = $this->visitorsTab()
-            ->assertSee('Left out: 40 visits, probably bots.')
+            ->assertSee('Left out: 40 visits across both totals, probably bots.')
             ->assertDontSee('203.0.113.9')
             ->assertDontSee('promoteyoursite')
             ->viewData('visitors');
@@ -271,11 +271,51 @@ class VisitTallyTest extends TestCase
 
     public function test_sources_are_written_the_way_their_names_are(): void
     {
-        $names = ['whatsapp' => 'WhatsApp', 'chatgpt' => 'ChatGPT', 'google' => 'Google', 'x' => 'X', 'direct' => 'Direct', 'moodle.example.edu' => 'moodle.example.edu'];
+        $names = ['whatsapp' => 'WhatsApp', 'chatgpt' => 'ChatGPT', 'google' => 'Google',
+            'classroom.google.com' => 'Google Classroom', 'mail.google.com' => 'Gmail', 'docs.google.com' => 'Google Docs',
+            'drive.google.com' => 'Google Docs', 'x' => 'X', 'direct' => 'Direct', 'ntp.msn.com' => 'MSN',
+            'away.vk.ru' => 'VK', 'vk' => 'VK', 'moodle.example.edu' => 'moodle.example.edu', 'notvk.com' => 'notvk.com'];
 
         foreach ($names as $source => $label) {
             $this->assertSame($label, VisitTally::sourceLabel($source));
         }
+    }
+
+    public function test_google_apps_are_kept_apart_from_google_search(): void
+    {
+        $this->visit(route('courses.index', $this->wsParams()), ['Referer' => 'https://classroom.google.com/c/123'])->assertOk();
+        $this->visit(route('courses.index', $this->wsParams()), ['Referer' => 'https://mail.google.com/'])->assertOk();
+        $this->visit(route('courses.index', $this->wsParams()), ['Referer' => 'https://docs.google.com/document/d/1'])->assertOk();
+        $this->visit(route('courses.index', $this->wsParams()), ['Referer' => 'https://www.google.co.uk/'])->assertOk();
+
+        $sources = $this->tallies()->pluck('source')->sort()->values()->all();
+        $this->assertSame(['gmail', 'google', 'google_classroom', 'google_docs'], $sources);
+    }
+
+    public function test_the_visitors_tab_shows_the_30_day_board_funnel(): void
+    {
+        $this->tally(0, 'direct', 5, 'GB');
+        $this->workspace->courses()->first()->materials()->create([
+            'section' => 'notes', 'original_filename' => 'a.pdf', 'stored_path' => 'x/a.pdf',
+        ]);
+        DB::table('board_visit_days')->insert(['workspace_id' => $this->workspace->id, 'day' => now()->toDateString()]);
+
+        $visitors = $this->visitorsTab()
+            ->assertSee('1</strong> board created', false)
+            ->assertSee('1</strong> with files', false)
+            ->assertSee('1</strong> opened by classmates', false)
+            ->viewData('visitors');
+
+        $this->assertSame(['created' => 1, 'with_files' => 1, 'shared' => 1], $visitors['funnel']);
+    }
+
+    public function test_a_source_stored_as_a_host_joins_its_name(): void
+    {
+        $this->tally(0, 'vk', 2);
+        $this->tally(0, 'away.vk.ru', 3);
+
+        $visitors = $this->visitorsTab()->assertDontSee('away.vk.ru')->viewData('visitors');
+        $this->assertSame([['label' => 'VK', 'total' => 5]], $visitors['sources']->all());
     }
 
     public function test_the_visitors_tab_explains_an_empty_count(): void

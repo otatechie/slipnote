@@ -30,6 +30,14 @@
     @endforeach
 </div>
 
+@if (($visitors['funnel']['created'] ?? 0) > 0)
+    <ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[13px] tabular-nums text-muted">
+        <li>Last {{ $visitors['days'] }} days: <strong class="font-semibold text-ink">{{ number_format($visitors['funnel']['created']) }}</strong> {{ Str::plural('board', $visitors['funnel']['created']) }} created</li>
+        <li><strong class="font-semibold text-ink">{{ number_format($visitors['funnel']['with_files']) }}</strong> with files</li>
+        <li><strong class="font-semibold text-ink">{{ number_format($visitors['funnel']['shared']) }}</strong> opened by classmates</li>
+    </ul>
+@endif
+
 @if ($visitors['total'] === 0)
     <div class="op-card mt-5 px-5 py-4">
         <p class="text-[14px] text-muted">No visits here in the last {{ $visitors['days'] }} days.</p>
@@ -69,7 +77,7 @@
         </details>
     </section>
 
-    <div class="mt-5 grid items-start gap-5 sm:grid-cols-2">
+    <div class="mt-5 grid items-start gap-x-3 gap-y-5 sm:grid-cols-2">
         @foreach (['countries' => ['Countries', 'countries'], 'sources' => ['How they found it', 'sources']] as $list => [$title, $many])
             {{-- Five and a fold, but never a fold that hides a single row. --}}
             @php $rows = $visitors[$list]; $top = $rows->count() > 6 ? 5 : 6; $rest = $rows->slice($top); @endphp
@@ -90,9 +98,15 @@
                                     <span>{{ $rest->count() }} more {{ $many }} <x-icon name="chevron-down" class="ml-1 inline size-3 transition-transform group-open/more:rotate-180 motion-reduce:transition-none" /></span>
                                     <span class="font-normal tabular-nums">{{ number_format($rest->sum('total')) }} · {{ $share($rest->sum('total')) }}</span>
                                 </summary>
-                                @foreach ($rest as $row)
-                                    @include('operator.visitor-row')
-                                @endforeach
+                                {{-- No bars or shares: each is a visit or two, too few to compare. --}}
+                                <ul class="grid gap-x-6 pb-2 {{ $list === 'countries' ? 'grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]' : '' }}">
+                                    @foreach ($rest as $row)
+                                        <li class="flex min-w-0 items-baseline justify-between gap-3 py-1 text-[13px]">
+                                            <span class="truncate text-muted" title="{{ $row['label'] }}">{{ $row['label'] }}</span>
+                                            <span class="shrink-0 tabular-nums text-ink">{{ number_format($row['total']) }}</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
                             </details>
                         @endif
                     </div>
@@ -107,7 +121,7 @@
 
 @if ($visitors['bots'] > 0)
     <p class="mt-5 text-[12px] text-muted">
-        Left out: {{ number_format($visitors['bots']) }} {{ Str::plural('visit', $visitors['bots']) }}, probably bots. They came from a bare IP address, a test machine or a known spam site.
+        Left out: {{ number_format($visitors['bots']) }} {{ Str::plural('visit', $visitors['bots']) }} across both totals, probably bots. They came from a bare IP address, a test machine or a known spam site.
     </p>
 @endif
 @if ($visitors['first_day'] > array_key_first($visitors['daily']))

@@ -360,10 +360,22 @@ class OperatorController extends Controller
             $daily[$r->day] = ($daily[$r->day] ?? 0) + (int) $r->total;
         }
 
-        $list = fn (string $column, callable $label) => $shown->groupBy($column)
-            ->map(fn ($rows, $value) => ['label' => $label((string) $value), 'total' => (int) $rows->sum('total')])
+        // By label, not stored value: "vk" and an older "away.vk.ru" are one row.
+        $list = fn (string $column, callable $label) => $shown->groupBy(fn ($r) => $label((string) $r->{$column}))
+            ->map(fn ($rows, $name) => ['label' => (string) $name, 'total' => (int) $rows->sum('total')])
             ->sortByDesc('total')
             ->values();
+
+        $recentIds = Workspace::query()->where('created_at', '>=', $since)->pluck('id');
+        $funnel = [
+            'created' => $recentIds->count(),
+            'with_files' => $recentIds->isEmpty()
+                ? 0
+                : Workspace::query()->whereIn('id', $recentIds)->whereHas('materials')->count(),
+            'shared' => $recentIds->isEmpty()
+                ? 0
+                : DB::table('board_visit_days')->whereIn('workspace_id', $recentIds)->distinct()->count('workspace_id'),
+        ];
 
         return [
             'days' => self::VISITOR_DAYS,
@@ -374,6 +386,7 @@ class OperatorController extends Controller
                 // Only against a full window: counting part of one would read as growth.
                 'before' => $firstDay <= $before ? (int) $earlier->filter($in($key))->sum('total') : null,
             ])->all(),
+            'funnel' => $funnel,
             'total' => (int) $shown->sum('total'),
             'daily' => $daily,
             'countries' => $list('country', self::countryLabel(...)),
