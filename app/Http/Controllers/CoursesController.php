@@ -372,7 +372,7 @@ class CoursesController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:120',
-            'code' => ['nullable', 'string', 'max:40', 'regex:/[a-zA-Z]/'],
+            'code' => ['nullable', 'string', 'max:40', 'regex:/\p{L}/u'],
         ], [
             'title.required' => 'Give the course a name.',
             'code.regex' => 'A course code should include letters, like “PHYS 101”.',
@@ -384,9 +384,11 @@ class CoursesController extends Controller
         $code = $code === '' ? $title : $code;
 
         // Unique within this board (WorkspaceScope), ignoring the course being edited.
-        $taken = Course::whereRaw('lower(trim(code)) = ?', [mb_strtolower($code)])
+        // Compared here because SQLite's lower() only knows A–Z: it would let "Физика" in twice.
+        $taken = Course::query()
             ->when($editing, fn ($q) => $q->whereKeyNot($editing->id))
-            ->exists();
+            ->pluck('code')
+            ->contains(fn ($other) => mb_strtolower(trim($other)) === mb_strtolower($code));
         if ($taken) {
             throw ValidationException::withMessages([
                 $field => "This board already has a course called “{$code}”. Pick a different one.",

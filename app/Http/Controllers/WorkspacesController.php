@@ -8,7 +8,6 @@ use App\Support\RecentWorkspaces;
 use App\Support\Referral;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class WorkspacesController extends Controller
@@ -66,10 +65,9 @@ class WorkspacesController extends Controller
             'name.max' => 'That’s too long. Keep it to 60 characters.',
         ]);
         $clean = strip_tags($data['name']);
-        $slug = Str::slug($clean);
 
-        if ($slug === '') {
-            return back()->withErrors(['name' => 'Use some letters or numbers — "'.$clean.'" can\'t become a link.']);
+        if (! preg_match('/[\p{L}\p{N}]/u', $clean)) {
+            return back()->withErrors(['name' => 'Use some letters or numbers — “'.$clean.'” can’t become a link.']);
         }
 
         Workspace::pruneAbandonedDaily();

@@ -217,7 +217,7 @@
                 <div class="mx-auto max-w-5xl">
                     <div class="max-w-2xl sm:mx-auto sm:text-center">
                         <h2 class="text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[40px]">Compare the three ways to share class files</h2>
-                        <p class="mt-2 text-[16px] leading-7 text-muted sm:mt-4 sm:text-[18px]">Keep the WhatsApp group for talking. Put the board’s link in it.</p>
+                        <p class="mt-2 text-[16px] leading-7 text-muted sm:mt-4 sm:text-[18px]">Keep the class group chat for talking. Put the board’s link in it.</p>
                     </div>
 
                     <table class="mt-8 w-full table-fixed border-separate border-spacing-0 text-left sm:mt-10">

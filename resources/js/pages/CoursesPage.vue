@@ -181,7 +181,7 @@ const courseForm = useForm({ code: '', title: '' })
 
 const codeLooksOff = computed(() => {
     const c = courseForm.code.trim()
-    return c !== '' && !/[a-zA-Z]/.test(c)
+    return c !== '' && !/\p{L}/u.test(c)
 })
 
 // With no code the name stands in as the code (as the server does), so that is what must be unique.
@@ -489,7 +489,7 @@ function persistOrder() {
                 class="op-card op-card-quiet mb-4 flex items-start gap-3 px-4 py-3.5">
                 <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">From the SlipNote team</p>
-                    <p class="mt-1 whitespace-pre-line text-[14px] text-ink">{{ operatorNote.text }}</p>
+                    <p dir="auto" class="mt-1 whitespace-pre-line text-[14px] text-ink">{{ operatorNote.text }}</p>
                     <button type="button" @click="replyToNote"
                         class="op-press mt-2.5 inline-flex h-11 cursor-pointer items-center rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:h-8">
                         Reply
@@ -741,7 +741,7 @@ function persistOrder() {
                                 <label for="ctitle" class="mb-1 block text-[13px] font-semibold text-ink">
                                     Name <span class="text-danger" aria-hidden="true">*</span>
                                 </label>
-                                <input id="ctitle" type="text" v-model="courseForm.title" ref="nameField"
+                                <input id="ctitle" dir="auto" type="text" v-model="courseForm.title" ref="nameField"
                                     placeholder="e.g. Biology or Introductory Physics" required
                                     :aria-invalid="!!courseForm.errors.title"
                                     class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
@@ -755,7 +755,7 @@ function persistOrder() {
                                     Code <span class="font-normal text-muted">(optional)</span>
                                 </label>
                                 <p class="mb-1.5 text-[12px] text-muted">If your class uses one.</p>
-                                <input id="code" type="text" v-model="courseForm.code" placeholder="e.g. PHYS 101"
+                                <input id="code" dir="auto" type="text" v-model="courseForm.code" placeholder="e.g. PHYS 101"
                                     :aria-invalid="!!courseForm.errors.code"
                                     class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
                                 <span v-if="courseForm.errors.code" role="alert"
@@ -816,7 +816,7 @@ function persistOrder() {
                                 <label for="boardName" class="text-[14px] font-semibold text-ink">Board name</label>
                                 <p class="mt-0.5 text-[12px] text-muted">The link stays the same, so links you've shared keep working.</p>
                                 <div class="mt-2 flex gap-2">
-                                    <input id="boardName" type="text" v-model="renameForm.boardName" maxlength="60" required
+                                    <input id="boardName" dir="auto" type="text" v-model="renameForm.boardName" maxlength="60" required
                                         :aria-invalid="!!errors.boardName" :aria-describedby="errors.boardName ? 'boardNameError' : undefined"
                                         class="min-w-0 flex-1 rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner">
                                     <button type="submit" :disabled="renameForm.processing || !renameForm.isDirty || renameForm.boardName.trim().length < 2"

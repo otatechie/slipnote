@@ -73,6 +73,16 @@ class WorkspaceLandingTest extends TestCase
         $this->assertSame(0, Workspace::count());
     }
 
+    public function test_non_latin_board_names_are_accepted(): void
+    {
+        foreach (['ملاحظات الاقتصاد', 'Экономика 200', '日本語クラス'] as $name) {
+            $this->post('/workspaces', ['name' => $name])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(3, Workspace::count());
+        Workspace::pluck('slug')->each(fn ($s) => $this->assertMatchesRegularExpression('/^[a-z0-9-]+-[a-hj-km-np-z2-9]{6}$/', $s));
+    }
+
     public function test_open_takes_the_boards_link_in_any_form(): void
     {
         [$ws] = Workspace::provision('CS Masters 2026');

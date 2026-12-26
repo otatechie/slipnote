@@ -105,7 +105,8 @@ function downloadTxt() {
     const a = document.createElement('a')
     const blob = new Blob([body], { type: 'text/plain' })
     a.href = URL.createObjectURL(blob)
-    a.download = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-owner-link.txt'
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+    a.download = (slug || 'slipnote') + '-owner-link.txt'
     a.click()
     URL.revokeObjectURL(a.href)
     saved.value = true
@@ -267,7 +268,7 @@ function confirmForget() {
                 <form v-if="creating" @submit.prevent="create" class="op-card p-5 sm:p-6" :class="returning ? 'mt-3.5' : ''">
                     <label for="name" class="block text-[13px] font-semibold text-ink">Name your class</label>
                     <p class="mb-2 mt-0.5 text-[12px] text-muted">One board for the whole class. You'll add each course inside it.</p>
-                    <input id="name" ref="nameField" type="text" v-model="createForm.name"
+                    <input id="name" ref="nameField" dir="auto" type="text" v-model="createForm.name"
                            placeholder="e.g. ECON Level 200" :autofocus="!returning"
                            :aria-invalid="!!errors.name" :aria-describedby="errors.name ? 'nameError' : undefined"
                            class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink placeholder:text-muted shadow-sm">

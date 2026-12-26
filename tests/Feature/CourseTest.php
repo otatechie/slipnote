@@ -404,4 +404,43 @@ class CourseTest extends TestCase
                 ->whereNot('courses.0.materials_max_created_at', null)
             );
     }
+
+    public function test_a_duplicate_is_caught_in_any_alphabet(): void
+    {
+        $this->unlockOwnerSession();
+        $store = fn (string $title) => $this->post(route('courses.store', $this->wsParams()), ['title' => $title]);
+
+        $store('Физика')->assertSessionHasNoErrors();
+        $store('Физика')->assertSessionHasErrors(['title']);
+        $store('физика')->assertSessionHasErrors(['title']);
+        $this->assertSame(1, Course::count());
+
+        // Saving a course under its own name is not a duplicate of itself.
+        $this->put(route('courses.update', $this->wsParams(['slug' => Course::value('slug')])), ['title' => 'Физика'])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_non_latin_course_codes_are_accepted(): void
+    {
+        $this->unlockOwnerSession();
+
+        foreach ([
+            ['قصد 201', 'الاقتصاد الجزئي'],
+            ['ЭКОН 201', 'Микроэкономика'],
+            ['経済101', '経済学入門'],
+        ] as [$code, $title]) {
+            $this->post(route('courses.store', $this->wsParams()), [
+                'code' => $code,
+                'title' => $title,
+            ])->assertSessionHasNoErrors();
+        }
+
+        // Digits-only codes still fail the letter check.
+        $this->post(route('courses.store', $this->wsParams()), [
+            'code' => '101',
+            'title' => 'Numbers only',
+        ])->assertSessionHasErrors(['code']);
+
+        $this->assertSame(3, Course::count());
+    }
 }
