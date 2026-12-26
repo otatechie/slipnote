@@ -35,7 +35,7 @@
     </script>
     {{ $head ?? '' }}
     <link rel="preload" href="{{ Vite::asset('resources/fonts/Inter-Latin.woff2') }}" as="font" type="font/woff2" crossorigin>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(['resources/css/app.css', 'resources/js/blade.js'])
 </head>
 <body class="m-0 bg-base font-sans text-ink">
     <a href="#main-content"
