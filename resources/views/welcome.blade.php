@@ -63,7 +63,7 @@
 
         <main>
             @php $heroHost = parse_url((string) config('app.url'), PHP_URL_HOST) ?: 'slipnote.co'; @endphp
-            <section class="px-4 pb-10 pt-8 sm:px-6 sm:pb-14 sm:pt-12">
+            <section class="px-4 pb-14 pt-8 sm:px-6 sm:pb-20 sm:pt-12 lg:pb-24">
                 <div class="mx-auto grid max-w-5xl items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
                     <div>
                         <h1 class="text-[30px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-balance sm:text-[46px]">
@@ -162,7 +162,7 @@
                 </div>
             </section>
 
-            <section id="how" class="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-14">
+            <section id="how" class="scroll-mt-20 px-4 py-14 sm:scroll-mt-18 sm:px-6 sm:py-20 lg:scroll-mt-14 lg:py-24">
                 <div class="mx-auto max-w-5xl">
                     <h2 class="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[32px]">How it works</h2>
                     <p class="mt-2 text-[16px] leading-7 text-muted">One person sets the board up. Everyone else only needs the link.</p>
@@ -213,7 +213,7 @@
                 ];
                 $pickCell = 'sm:bg-surface';
             @endphp
-            <section id="features" class="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-14">
+            <section id="features" class="scroll-mt-20 px-4 py-14 sm:scroll-mt-18 sm:px-6 sm:py-20 lg:scroll-mt-14 lg:py-24">
                 <div class="mx-auto max-w-5xl">
                     <div class="max-w-2xl sm:mx-auto sm:text-center">
                         <h2 class="text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[40px]">Compare the three ways to share class files</h2>
@@ -241,13 +241,11 @@
                                         <th scope="colgroup" colspan="3" class="px-0 pb-2 text-left text-[15px] font-medium leading-6 text-ink {{ $r > 0 ? 'pt-6' : 'pt-0' }}">{{ $task }}</th>
                                     </tr>
                                 @endif
-                                {{-- A hairline between desktop rows carries the eye from the task to the last column. --}}
-                                @php $rule = $r > 0 ? ' sm:border-t sm:border-sky/70' : ''; @endphp
                                 <tr @class(['hidden sm:table-row' => ! $onPhones])>
-                                    <th scope="row" class="hidden py-3.5 pr-4 align-top text-[15px] font-normal leading-6 text-ink sm:table-cell{{ $rule }}">{{ $task }}</th>
+                                    <th scope="row" class="hidden py-3.5 pr-4 align-top text-[15px] font-normal leading-6 text-ink sm:table-cell">{{ $task }}</th>
                                     @foreach ($cells as $i => [$state, $note])
                                         @php $pick = $columns[$i]['pick']; @endphp
-                                        <td class="px-1 py-0 text-center align-top sm:px-5 sm:py-3.5{{ $rule }} {{ $pick ? $pickCell.($last ? ' sm:rounded-b-2xl sm:pb-7' : '') : '' }}">
+                                        <td class="px-1 py-0 text-center align-top sm:px-5 sm:py-3.5 {{ $pick ? $pickCell.($last ? ' sm:rounded-b-2xl sm:pb-7' : '') : '' }}">
                                             {{-- A partial answer is its note alone: a bare ⊖ read as "no". --}}
                                             <span class="flex flex-col items-center gap-2 px-1 pb-3.5 pt-3 sm:gap-1 sm:p-0">
                                                 <span class="text-[12px] font-semibold leading-4 sm:hidden {{ $pick ? 'text-neon' : 'text-muted' }}">{{ $columns[$i]['short'] }}</span>
@@ -268,8 +266,9 @@
                     ? rtrim(rtrim(number_format($capBytes / 1_073_741_824, 1), '0'), '.').' GB'
                     : (int) round($capBytes / 1_048_576).' MB';
                 $faqs = [
-                    ['Can I stop others adding files?', 'Yes.', 'The owner can lock uploads so only they add files. Everyone else can still open and download. Teachers and lecturers running a board for a class they teach usually do this.'],
-                    ['Is it only for universities?', 'No.', 'Teachers use it too: one board per class, a course for each subject, and uploads locked so only they add files. Their students just need the link.', ['Want one space for your whole school? Talk to us.', route('schools').'#ask']],
+                    ['I teach several classes. How do I set that up?', 'Make one board per class.', 'Add a course for each subject and give each class its own link. The browser you make them in keeps a list of your boards, so you can switch between them.', ['Want one space for your whole school? Talk to us.', route('schools').'#ask']],
+                    ['Can I stop others adding files?', 'Yes.', 'The owner can lock uploads so only they add files. Everyone else can still open and download. It’s a good choice for a class you teach.'],
+                    ['How long do files stay up?', 'Until someone deletes them.', 'Nothing expires at the end of term. The owner can move a finished course to past courses, where the class can still open it. Only a board with no files is removed, if nobody opens it for a month or more.'],
                     ['Who can see the files on a board?', 'Anyone with the link.', 'Boards are hidden from search engines and the links cannot be guessed, but a link can be passed on. Don’t upload anything you wouldn’t want a stranger to read.'],
                     ['What files can I upload?', 'PDF, Word, PowerPoint and images (PNG or JPG), up to 25 MB each.', "A board holds up to {$capLabel} in all. Deleting old files frees the space."],
                     ['Who can delete a file?', 'The person who uploaded it, and whoever set up the board.', 'After you upload, you can delete your file from the same phone or computer for 30 days. The person who set up the board can remove any file with their owner link. Everyone else can only read and add.'],
@@ -279,14 +278,14 @@
                 $askEmail = config('noteshare.feedback_email');
                 $askEmail = is_string($askEmail) && filter_var($askEmail, FILTER_VALIDATE_EMAIL) ? $askEmail : null;
             @endphp
-            <section id="faq" class="scroll-mt-24 px-4 py-10 sm:px-6 sm:py-14">
+            <section id="faq" class="scroll-mt-20 px-4 py-14 sm:scroll-mt-18 sm:px-6 sm:py-20 lg:scroll-mt-14 lg:py-24">
                 {{-- On desktop: heading and help on the left, questions on the right. On phones the help line comes after the questions, as read. --}}
                 <div class="mx-auto grid max-w-5xl lg:grid-cols-[0.8fr_1.2fr] lg:grid-rows-[auto_1fr] lg:gap-x-16">
                     <h2 class="text-[26px] font-bold tracking-[-0.02em] text-ink sm:text-[32px] lg:col-start-1 lg:row-start-1">Questions</h2>
 
-                    {{-- Folded, so the list is a screen of questions, not six of answers.
+                    {{-- Folded, so the list is a screen of questions, not several of answers.
                          The answers stay in the HTML, where search engines read them. --}}
-                    <div class="mt-8 divide-y divide-sky border-y border-sky sm:mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
+                    <div class="mt-8 sm:mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start">
                         @foreach ($faqs as $faq)
                             @php [$q, $lead, $rest] = $faq; $more = $faq[3] ?? null; @endphp
                             <details class="group">
@@ -319,7 +318,7 @@
                 </div>
             </section>
 
-            <section class="px-4 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-6">
+            <section class="px-4 pb-16 pt-4 sm:px-6 sm:pb-24 sm:pt-6">
                 {{-- From 640px, py-8 and leading-8 match the 32px rule spacing in .lp-close, so the text sits on the lines. --}}
                 <div class="lp-close mx-auto flex max-w-5xl flex-col items-stretch gap-5 overflow-hidden rounded-2xl p-6 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_16px_40px_-24px_rgba(16,24,40,0.3)] sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:py-8 sm:pr-10">
                     <div>

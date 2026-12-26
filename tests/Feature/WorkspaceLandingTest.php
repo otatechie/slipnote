@@ -245,8 +245,9 @@ class WorkspaceLandingTest extends TestCase
     public function test_the_landing_page_speaks_to_school_teachers_too(): void
     {
         $this->get('/')->assertOk()
-            ->assertSee('Is it only for universities?')
-            ->assertSee('Teachers use it too')
+            ->assertSee('I teach several classes. How do I set that up?')
+            ->assertSee('How long do files stay up?')
+            ->assertSee('Make one board per class.')
             // The steps name a school subject beside a university course, not only ECON.
             ->assertSee('ECON 201 or Biology');
     }
