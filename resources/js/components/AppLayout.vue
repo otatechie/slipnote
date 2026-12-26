@@ -34,11 +34,12 @@ const themeBtn = 'relative inline-flex size-6 cursor-pointer items-center justif
                 <!-- Links break in groups, never one at a time, so a narrow phone gets two even rows. -->
                 <nav aria-label="Footer" class="order-1 flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-5 lg:order-2">
                     <span class="flex items-center gap-x-4 sm:gap-x-5">
+                        <a v-if="$page.component !== 'WorkspacesLanding'" href="/start" :class="footLink">Create a board</a>
                         <a href="/lecturers" :class="footLink">For lecturers</a>
                         <a href="/schools" :class="footLink">For schools</a>
-                        <button type="button" @click="openSuggest()" :class="[footLink, 'cursor-pointer']">Suggest a feature</button>
                     </span>
                     <span class="flex items-center gap-x-4 sm:gap-x-5">
+                        <button type="button" @click="openSuggest()" :class="[footLink, 'cursor-pointer']">Suggest a feature</button>
                         <a href="/about" :class="footLink">About</a>
                         <a href="/privacy" :class="footLink">Privacy</a>
                         <a href="/terms" :class="footLink">Terms</a>

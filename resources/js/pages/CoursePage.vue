@@ -35,12 +35,11 @@ const flash = computed(() => page.props.flash)
 // Undo capabilities: held for this page view only, never in history.
 const undo = useSecretFlash(['manageUrl', 'undoBatch'])
 
-const receiptClosed = ref(false)
 const uploadReceipt = ref(null)
 const courseHeading = ref(null)
-watch(() => page.props.flash, () => { receiptClosed.value = false })
+// Closing takes the receipt out of the flash, so a later notice can't bring it back.
 function closeReceipt() {
-    receiptClosed.value = true
+    router.replaceProp('flash', (f) => ({ ...f, uploaded: null, notice: null }))
     nextTick(() => courseHeading.value?.focus())
 }
 const errors = computed(() => page.props.errors)
@@ -57,14 +56,61 @@ function shareCourse() {
         setTimeout(() => { shareCopied.value = false }, 2000)
     }).catch(() => { })
 }
+const whatsNew = computed(() => flash.value.addedName
+    ? `New in ${props.course.code}: ${flash.value.addedName}`
+    : flash.value.addedCount > 1
+        ? `${flash.value.addedCount} new files in ${props.course.code}`
+        : `New in ${props.course.code}`)
 const whatsAppUrl = computed(() => 'https://wa.me/?text=' + encodeURIComponent(
-    (flash.value.addedName
-        ? `New in ${props.course.code}: ${flash.value.addedName}`
-        : flash.value.addedCount > 1
-            ? `${flash.value.addedCount} new files in ${props.course.code}`
-            : `New in ${props.course.code}`)
-    + `\n\nOpen it here, no account needed:\n${courseUrl.value}`
-))
+    `${whatsNew.value}\n\nOpen it here, no account needed:\n${courseUrl.value}`))
+// Telegram places the link itself, so the words can't lead into it.
+const telegramUrl = computed(() => 'https://t.me/share/url?url=' + encodeURIComponent(courseUrl.value)
+    + '&text=' + encodeURIComponent(`${whatsNew.value}\nNo account needed.`))
+
+const highlightedFileId = ref(null)
+let highlightTimer = null
+
+function shareFile(material) {
+    const url = `${courseUrl.value}#file-${material.id}`
+    const touch = window.matchMedia?.('(pointer: coarse)').matches
+    if (touch && navigator.share) {
+        navigator.share({
+            title: `${material.displayName} · ${props.course.code}`,
+            text: `${material.displayName} (${props.course.code})`,
+            url,
+        }).catch(() => {})
+        return
+    }
+    window.copyText(url).then(() => showNotice('File link copied.')).catch(() => {})
+}
+
+function showNotice(text) {
+    router.replaceProp('flash', (f) => ({ ...f, notice: text }))
+}
+
+function focusFileFromHash() {
+    const match = window.location.hash.match(/^#file-(\d+)$/)
+    if (!match) return
+    const id = Number(match[1])
+    const target = props.materials.find((m) => m.id === id)
+    if (!target) {
+        // A search can hide a file that is still here.
+        if (!isFiltered.value) showNotice('That file is no longer here.')
+        return
+    }
+    expanded.value.add(target.section)
+    highlightedFileId.value = id
+    clearTimeout(highlightTimer)
+    highlightTimer = setTimeout(() => { highlightedFileId.value = null }, 3500)
+    // Inertia scrolls to the row's id too, on load. The row's scroll margin puts
+    // it mid-screen whichever of the two comes last.
+    nextTick(() => {
+        const el = document.getElementById('file-' + id)
+        if (!el) return
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    })
+}
 
 // Search / sort — server-side via router
 const localSearch = ref(props.search)
@@ -265,9 +311,16 @@ if (props.canUpload && (window.location.hash === '#add-file' || (errors.value &&
 
 function openOnHash() {
     if (props.canUpload && window.location.hash === '#add-file') uploadOpen.value = true
+    focusFileFromHash()
 }
-onMounted(() => window.addEventListener('hashchange', openOnHash))
-onBeforeUnmount(() => window.removeEventListener('hashchange', openOnHash))
+onMounted(() => {
+    focusFileFromHash()
+    window.addEventListener('hashchange', openOnHash)
+})
+onBeforeUnmount(() => {
+    clearTimeout(highlightTimer)
+    window.removeEventListener('hashchange', openOnHash)
+})
 
 function onFileChange(e) {
     const picked = Array.from(e.target.files)
@@ -721,7 +774,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 {{ flash.created }}
             </div>
 
-            <div v-if="flash.uploaded && !receiptClosed" ref="uploadReceipt"
+            <div v-if="flash.uploaded" ref="uploadReceipt"
                  class="op-card op-card-quiet relative mb-5 scroll-mt-4 py-3.5 pl-4 pr-12 text-sm">
                 <button type="button" @click="closeReceipt" aria-label="Close"
                         class="absolute right-0.5 top-0.5 flex size-11 cursor-pointer items-center justify-center rounded-full text-muted transition hover:bg-sky/60 hover:text-ink">
@@ -752,6 +805,12 @@ watch(() => props.materials, () => { selected.value = [] })
                             <svg aria-hidden="true" class="size-4" viewBox="0 0 256 256" fill="currentColor"><path d="M187.3,68.7A83.3,83.3,0,0,0,128,44a84,84,0,0,0-72.9,125.9L44.6,204.7a8,8,0,0,0,9.8,9.8l35.2-10.5A84,84,0,0,0,212,128,83.3,83.3,0,0,0,187.3,68.7ZM128,196a67.6,67.6,0,0,1-34.6-9.5,8,8,0,0,0-6.4-.8L64.4,192.3l6.7-22.6a8,8,0,0,0-.8-6.4A68,68,0,1,1,128,196Zm37.6-49.3-14.3-8.2a8,8,0,0,0-8.7.5l-8,6a2,2,0,0,1-2.2.2,52.3,52.3,0,0,1-21.6-21.6,2,2,0,0,1,.2-2.2l6-8a8,8,0,0,0,.5-8.7L109.3,90.4A8,8,0,0,0,102.4,86a26.2,26.2,0,0,0-24.7,20.2,60.1,60.1,0,0,0,72.1,72.1A26.2,26.2,0,0,0,170,153.6,8,8,0,0,0,165.6,146.7Z"/></svg>
                             <span>WhatsApp</span>
                             <span class="sr-only">(opens WhatsApp)</span>
+                        </a>
+                        <a :href="telegramUrl" target="_blank" rel="noopener noreferrer"
+                            class="op-pill op-press inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-ink transition sm:h-9 sm:px-3.5">
+                            <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+                            <span>Telegram</span>
+                            <span class="sr-only">(opens Telegram)</span>
                         </a>
                         <button type="button" @click="shareCourse"
                             class="op-pill op-press inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold text-ink transition sm:h-9 sm:px-3.5">
@@ -1023,14 +1082,14 @@ watch(() => props.materials, () => { selected.value = [] })
                                 <span>Download all<span class="sr-only"> {{ label }}, {{ sectionCounts[key] }} files</span></span>
                             </a>
                         </div>
-                        <div v-for="(material, idx) in visibleMaterials(key)" :key="material.id" :data-material="material.id"
+                        <div v-for="(material, idx) in visibleMaterials(key)" :key="material.id" :id="'file-' + material.id" :data-material="material.id"
                              :draggable="reordering && !material.pinned"
                              @dragstart="reordering && onFileDragStart($event, key, material)"
                              @dragover="reordering && onFileDragOver($event, key, material)"
                              @drop="reordering && $event.preventDefault()"
                              @dragend="reordering && onFileDragEnd()"
-                             class="op-row flex items-center justify-between gap-2 last:rounded-b-[var(--op-radius)] sm:gap-3"
-                             :class="isSelected(material.id) ? 'bg-teal/5' : ''">
+                             class="op-row flex scroll-mt-[40vh] items-center justify-between gap-2 transition-colors last:rounded-b-[var(--op-radius)] sm:gap-3"
+                             :class="highlightedFileId === material.id ? 'bg-neon/10' : (isSelected(material.id) ? 'bg-teal/5' : '')">
                             <div class="flex min-w-0 items-start gap-2.5 sm:gap-3">
                                 <div v-if="reordering" class="-my-1 flex w-9 shrink-0 flex-col items-center sm:w-6">
                                     <template v-if="!material.pinned && arrangement[key].length - pinnedLead(key) > 1">
@@ -1094,6 +1153,11 @@ watch(() => props.materials, () => { selected.value = [] })
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-48 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
                                         <button type="button"
+                                                @click="$event.target.closest('details')?.removeAttribute('open'); shareFile(material)"
+                                                class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-ink hover:bg-sky/40 sm:min-h-0">
+                                            Copy link
+                                        </button>
+                                        <button type="button"
                                                 @click="$event.target.closest('details')?.removeAttribute('open'); openEdit(material)"
                                                 class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-ink hover:bg-sky/40 sm:min-h-0">
                                             Edit name or section
@@ -1124,6 +1188,11 @@ watch(() => props.materials, () => { selected.value = [] })
                                         <Icon name="more-horizontal" class="size-4" />
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-44 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
+                                        <button type="button"
+                                                @click="$event.target.closest('details')?.removeAttribute('open'); shareFile(material)"
+                                                class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-ink hover:bg-sky/40 sm:min-h-0">
+                                            Copy link
+                                        </button>
                                         <!-- Only on a file this browser uploaded: the server sends a delete_url for nothing else. -->
                                         <button v-if="material.delete_url" type="button"
                                                 @click="$event.target.closest('details')?.removeAttribute('open'); askDeleteFile(material)"

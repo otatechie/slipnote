@@ -77,7 +77,7 @@
                         <form action="{{ route('start') }}" method="get" class="mt-7 max-w-lg sm:mt-8">
                             <label for="hero-name" class="mb-1.5 block text-[14px] font-semibold text-ink">Name your class</label>
                             <div class="flex flex-col gap-2.5 sm:flex-row">
-                                <input id="hero-name" name="name" type="text" maxlength="60" autocomplete="off"
+                                <input id="hero-name" name="name" dir="auto" type="text" maxlength="60" autocomplete="off"
                                        placeholder="e.g. ECON Level 200"
                                        class="min-h-12 w-full min-w-0 flex-1 rounded-full border border-muted/50 bg-surface px-5 text-[16px] text-ink placeholder:text-muted">
                                 <button type="submit" class="op-press inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-neon px-6 text-[16px] font-semibold text-white">
