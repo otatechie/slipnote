@@ -1,5 +1,6 @@
+{{-- The title is for search results: name first, then what it does. Shared links show og:title. --}}
 <x-layouts.app
-    title="Never ask “who has the notes?” again"
+    full-title="SlipNote: share class notes and slides with one link"
     description="The free, no-login board where your class keeps its notes and slides, sorted by course. One link, no accounts, no setup."
     :indexable="true">
 
@@ -19,6 +20,16 @@
         <meta name="twitter:description" content="One link for your whole class's notes and slides, sorted by course. Free, no accounts, no setup.">
         <meta name="twitter:image" content="{{ url('/og.png') }}">
 
+        {{-- The site name Google shows above a result. --}}
+        <script type="application/ld+json">
+        {
+            "@@context": "https://schema.org",
+            "@@type": "WebSite",
+            "name": "SlipNote",
+            "alternateName": ["Slip Note", "slipnote.co"],
+            "url": "{{ url('/') }}"
+        }
+        </script>
         <script type="application/ld+json">
         {
             "@@context": "https://schema.org",

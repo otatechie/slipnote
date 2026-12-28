@@ -121,4 +121,30 @@ class SearchIndexingTest extends TestCase
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
     }
+
+    public function test_the_home_page_tells_search_engines_its_name(): void
+    {
+        $html = $this->get('/')->assertOk()
+            ->assertSee('<title>SlipNote: share class notes and slides with one link</title>', false)
+            ->getContent();
+
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $blocks);
+        $data = collect($blocks[1])->map(fn ($json) => json_decode($json, true, flags: JSON_THROW_ON_ERROR))->keyBy('@type');
+        $this->assertSame('SlipNote', $data['WebSite']['name']);
+        $this->assertSame(url('/'), $data['WebSite']['url']);
+        $this->assertTrue($data->has('SoftwareApplication'));
+
+        // Other pages keep their own name first.
+        $this->get('/about')->assertSee('<title>About · SlipNote</title>', false);
+    }
+
+    public function test_robots_allows_public_assets_for_rendering_and_search_icons(): void
+    {
+        $robots = file_get_contents(public_path('robots.txt'));
+
+        foreach (['/build/', '/logo-mark.png$', '/favicon.ico$', '/favicon-192.png$', '/og.png$'] as $rule) {
+            $this->assertStringContainsString("\nAllow: {$rule}\n", $robots);
+        }
+        $this->assertStringContainsString("\nDisallow: /\n", $robots);
+    }
 }
