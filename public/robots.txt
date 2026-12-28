@@ -12,6 +12,12 @@ Allow: /terms$
 Allow: /lecturers$
 Allow: /schools$
 Allow: /llms.txt$
+Allow: /build/
+Allow: /logo-mark.png$
+Allow: /favicon.ico$
+Allow: /favicon-32.png$
+Allow: /favicon-192.png$
+Allow: /apple-touch-icon.png$
 Allow: /og.png$
 Allow: /sitemap.xml$
 Disallow: /
