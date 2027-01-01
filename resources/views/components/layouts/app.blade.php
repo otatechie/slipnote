@@ -16,6 +16,7 @@
     @endif
     @if ($indexable ?? false)
         <meta name="robots" content="index,follow">
+        <link rel="canonical" href="{{ url('/'.ltrim(request()->path(), '/')) }}">
     @else
         <meta name="robots" content="noindex,nofollow">
     @endif

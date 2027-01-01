@@ -9,7 +9,7 @@
         </a>
         <h1 class="op-title mt-3 text-[2.15rem] font-bold text-ink">About</h1>
         <p class="mt-2 text-[16px] leading-relaxed text-muted">
-            I’m <strong class="font-semibold text-ink">Ato Augustine</strong>. I build and run SlipNote on my own.
+            I’m <a href="https://github.com/otatechie" target="_blank" rel="noopener noreferrer" class="font-semibold text-ink underline decoration-muted/40 underline-offset-4 transition hover:text-neon hover:decoration-neon">Ato Augustine<span class="sr-only"> (opens GitHub profile in a new tab)</span></a>. I build and run SlipNote on my own.
         </p>
     </header>
 
@@ -33,7 +33,7 @@
 
     <section class="mt-8 space-y-3 text-[16px] leading-relaxed text-ink">
         <h2 class="text-[17px] font-semibold">Who pays for it</h2>
-        <p>I pay for the server myself. Paid <a href="{{ route('schools') }}" class="font-semibold text-neon hover:underline">school spaces</a> are planned for schools that want all their classes in one place — even then, class boards will still be free.</p>
+        <p>I pay for the server myself. It’s intentionally small and cheap to run, and paid <a href="{{ route('schools') }}" class="font-semibold text-neon hover:underline">school spaces</a> are planned for schools that want all their classes in one place — even then, class boards will still be free.</p>
     </section>
 
     <section class="mt-8 space-y-3 text-[16px] leading-relaxed text-ink">
@@ -48,9 +48,16 @@
         </p>
     </section>
 
-    <a href="{{ route('start') }}"
-       class="op-press mt-8 inline-flex min-h-11 items-center rounded-full bg-neon px-5 text-[15px] font-semibold text-white">
-        Create a board
-    </a>
+    <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <a href="{{ route('start') }}"
+           class="op-press inline-flex min-h-11 items-center rounded-full bg-neon px-5 text-[15px] font-semibold text-white">
+            Create a board
+        </a>
+        @if (filled(config('noteshare.demo_board')))
+            <a href="{{ route('demo') }}" class="inline-flex min-h-11 items-center text-[15px] font-semibold text-teal underline-offset-4 hover:underline">
+                See an example class
+            </a>
+        @endif
+    </div>
 </div>
 </x-layouts.app>

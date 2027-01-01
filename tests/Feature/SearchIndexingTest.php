@@ -26,9 +26,14 @@ class SearchIndexingTest extends TestCase
     public function test_the_public_pages_stay_indexable(): void
     {
         foreach (['/', '/about', '/privacy', '/terms', '/lecturers', '/schools'] as $path) {
-            $this->get($path)
+            $canonical = '<link rel="canonical" href="'.url($path).'">';
+
+            $response = $this->get($path.'?utm_source=test')
                 ->assertOk()
-                ->assertHeaderMissing('X-Robots-Tag');
+                ->assertHeaderMissing('X-Robots-Tag')
+                ->assertSee($canonical, false);
+
+            $this->assertSame(1, substr_count($response->getContent(), 'rel="canonical"'));
 
             // The header is no use if crawlers are told to stay away.
             $this->assertStringContainsString("\nAllow: {$path}$\n", file_get_contents(public_path('robots.txt')));

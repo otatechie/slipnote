@@ -5,8 +5,6 @@
     :indexable="true">
 
     <x-slot:head>
-        <link rel="canonical" href="{{ url('/') }}">
-
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="SlipNote">
         <meta property="og:title" content="SlipNote: Never ask “who has the notes?” again">
