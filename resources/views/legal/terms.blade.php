@@ -1,4 +1,4 @@
-<x-layouts.app title="Terms" :indexable="true">
+<x-layouts.app title="Terms" :indexable="true" description="Plain-English terms for using SlipNote: acceptable use, capability links, neutral hosting, abuse reporting, and copyright takedowns.">
 <div class="op mx-auto w-full max-w-2xl flex-1 px-4 pb-10 pt-8 sm:px-5 sm:pt-10">
     <header class="mb-7">
         <a href="{{ route('welcome') }}"
@@ -11,15 +11,15 @@
     </header>
 
     <div class="space-y-6 text-[15px] leading-relaxed text-ink">
-        <p>SlipNote exists to help students share their own course materials — notes, slides, past papers — with their own classmates, and nothing more. It's provided free, as-is, with no warranty. By using it, you accept the following.</p>
+        <p>SlipNote exists to help students and teachers share course materials — notes, slides, past papers — with their class, and nothing more. It’s provided free, as-is, with no warranty. By using it, you accept the following.</p>
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">Acceptable use</h2>
             <ul class="ml-5 list-disc space-y-1.5 text-[14px] text-ink">
-                <li>Upload only what you have the right to share. Don't upload copyrighted material you don't own or have permission to redistribute.</li>
-                <li>Don't upload other people's personal, private, or confidential information without their consent.</li>
-                <li>Don't upload malware, or files designed to harm, deceive, or exploit anyone who downloads them.</li>
-                <li>Don't upload illegal content or anything that could harm other users.</li>
+                <li>Upload only what you have the right to share. Don’t upload copyrighted material you don’t own or have permission to redistribute.</li>
+                <li>Don’t upload other people’s personal, private, or confidential information without their consent.</li>
+                <li>Don’t upload malware, or files designed to harm, deceive, or exploit anyone who downloads them.</li>
+                <li>Don’t upload illegal content or anything that could harm other users.</li>
                 <li>The site operator may remove any content, or remove or archive any board, that violates these terms, without notice. An archived board is closed to everyone, including its owner, but its files are kept and it can be restored.</li>
                 <li>A board used by children under 13 must be run by a teacher, with uploads locked so only the teacher adds files.</li>
                 <li>A board with no files is removed if nobody opens it for 30 days, or 90 days if it has courses. Owners with a recovery email are warned a week before; opening the board keeps it.</li>
@@ -28,17 +28,17 @@
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">No accounts, no recovery guarantees</h2>
-            <p class="text-[14px] text-ink">SlipNote has no accounts. Access is controlled by capability URLs and secrets (the board link, the owner link or owner key, and per-file delete tokens). If you lose owner access and haven't set an opt-in recovery email, that access is gone. If recovery is enabled and a matching recovery email is on file, SlipNote can issue a fresh owner link; the previous owner link stops working once you confirm the new one from the email.</p>
+            <p class="text-[14px] text-ink">SlipNote has no accounts. Access is controlled by capability URLs and secrets (the board link, the owner link or secret, and per-file delete tokens). If you lose owner access and haven’t set an opt-in recovery email, that access is gone. If recovery is enabled and a matching recovery email is on file, SlipNote can issue a fresh owner link; the previous owner link stops working once you confirm the new one from the email.</p>
         </section>
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">Your content is your responsibility</h2>
-            <p class="text-[14px] text-ink">Uploading a file to a board makes it readable and downloadable by anyone who has that board's link. There is no sign-in on a board and no per-file permission; the link is the access. Upload only what you are content for a stranger to read. SlipNote is a neutral host. It does not pre-screen, review, or endorse anything users upload, and files are not moderated before they appear. Whoever uploads a file is solely responsible for it — for having the right to share it and for what it contains. Boards and their contents are shared by users, not published by the operator. When a problem is reported or found, the operator can remove the content, but SlipNote takes no responsibility for user-uploaded material and makes no claim that it is accurate, lawful, or safe.</p>
+            <p class="text-[14px] text-ink">Uploading a file to a board makes it readable and downloadable by anyone who has that board’s link. There is no sign-in on a board and no per-file permission; the link is the access. Upload only what you are content for a stranger to read. SlipNote is a neutral host. It does not pre-screen, review, or endorse anything users upload, and files are not moderated before they appear. Whoever uploads a file is solely responsible for it — for having the right to share it and for what it contains. Boards and their contents are shared by users, not published by the operator. When a problem is reported or found, the operator can remove the content, but SlipNote takes no responsibility for user-uploaded material and makes no claim that it is accurate, lawful, or safe.</p>
         </section>
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">No warranty</h2>
-            <p class="text-[14px] text-ink">The site is provided "as is" without warranty of any kind. We don't guarantee uptime, data retention, email delivery, or that files won't be lost. Files are not scanned for viruses or malware — you download them at your own risk, and you should treat any file as untrusted until you've checked it yourself. Keep your own copies of anything important, including any owner link or owner key you rely on.</p>
+            <p class="text-[14px] text-ink">The site is provided “as is” without warranty of any kind. We don’t guarantee uptime, data retention, email delivery, or that files won’t be lost. Files are not scanned for viruses or malware — you download them at your own risk, and you should treat any file as untrusted until you’ve checked it yourself. Keep your own copies of anything important, including any owner link or secret you rely on.</p>
         </section>
 
         <section>
@@ -61,7 +61,7 @@
                 @else
                     For anything urgent, contact the operator of the specific site.
                 @endif
-                Include the file's URL and what's wrong.
+                Include the file’s URL and what’s wrong.
             </p>
         </section>
 
@@ -77,7 +77,7 @@
 
         <section>
             <h2 class="mb-2 text-[16px] font-semibold text-ink">Changes</h2>
-            <p class="text-[14px] text-ink">These terms may change. The "Last updated" date at the top reflects the most recent revision. Continued use after a change means you accept the new terms.</p>
+            <p class="text-[14px] text-ink">These terms may change. The “Last updated” date at the top reflects the most recent revision. Continued use after a change means you accept the new terms.</p>
         </section>
     </div>
 </div>

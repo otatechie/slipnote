@@ -33,7 +33,7 @@
 
     <section class="mt-8 space-y-3 text-[16px] leading-relaxed text-ink">
         <h2 class="text-[17px] font-semibold">Who pays for it</h2>
-        <p>I pay for the server myself. If that ever has to change, class boards will still be free.</p>
+        <p>I pay for the server myself. Paid <a href="{{ route('schools') }}" class="font-semibold text-neon hover:underline">school spaces</a> are planned for schools that want all their classes in one place — even then, class boards will still be free.</p>
     </section>
 
     <section class="mt-8 space-y-3 text-[16px] leading-relaxed text-ink">
