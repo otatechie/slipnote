@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Workspace;
+use App\Support\PublicAsset;
 use Illuminate\Http\JsonResponse;
 
 class ManifestController extends Controller
@@ -41,7 +42,7 @@ class ManifestController extends Controller
             'display' => 'standalone',
             'background_color' => '#f3f5fa',
             'theme_color' => '#f3f5fa',
-            'icons' => self::ICONS,
+            'icons' => array_map(fn (array $icon) => ['src' => PublicAsset::url($icon['src'])] + $icon, self::ICONS),
         ], 200, ['Content-Type' => 'application/manifest+json'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 }

@@ -465,7 +465,7 @@ function persistOrder() {
                 </a>
                 <a v-else href="/"
                     class="inline-flex h-11 items-center gap-1.5 text-[15px] font-bold text-muted transition hover:text-ink">
-                    <img src="/logo-mark.png" alt="" class="size-5">
+                    <img :src="$page.props.logoUrl" alt="" class="size-5">
                     SlipNote
                 </a>
                 <button v-if="isOwner" type="button" @click="settingsOpen = true"

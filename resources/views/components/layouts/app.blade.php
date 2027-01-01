@@ -7,10 +7,10 @@
     <link rel="manifest" href="{{ route('manifest') }}">
     <meta name="theme-color" content="#f3f5fa" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#1a1c20" media="(prefers-color-scheme: dark)">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
-    <link rel="icon" type="image/png" href="/favicon-192.png" sizes="192x192">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="{{ \App\Support\PublicAsset::url('/favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ \App\Support\PublicAsset::url('/favicon-32.png') }}" sizes="32x32">
+    <link rel="icon" type="image/png" href="{{ \App\Support\PublicAsset::url('/favicon-192.png') }}" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ \App\Support\PublicAsset::url('/apple-touch-icon.png') }}">
     @if ($description ?? null)
         <meta name="description" content="{{ $description }}">
     @endif

@@ -14,12 +14,12 @@
         <meta property="og:title" content="{{ $ogTitle }} · SlipNote">
         <meta property="og:description" content="{{ isset($ogCourse) ? $ogCourse->title.' — notes, slides and past papers. Free, no accounts.' : 'A shared board for course notes, slides and past papers. Free, no accounts, no setup.' }}">
         <meta property="og:url" content="{{ $ogUrl }}">
-        <meta property="og:image" content="{{ url('/og.png') }}">
+        <meta property="og:image" content="{{ url(\App\Support\PublicAsset::url('/og.png')) }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:title" content="{{ $ogTitle }} · SlipNote">
-        <meta name="twitter:image" content="{{ url('/og.png') }}">
+        <meta name="twitter:image" content="{{ url(\App\Support\PublicAsset::url('/og.png')) }}">
     @endif
     @if (app(\App\Tenancy\Tenancy::class)->has())
         <link rel="manifest" href="{{ route('workspace.manifest', ['workspace' => $ogWorkspace->slug]) }}">
@@ -29,10 +29,10 @@
     @endif
     <meta name="theme-color" content="#f3f5fa" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#1a1c20" media="(prefers-color-scheme: dark)">
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
-    <link rel="icon" type="image/png" href="/favicon-192.png" sizes="192x192">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="{{ \App\Support\PublicAsset::url('/favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ \App\Support\PublicAsset::url('/favicon-32.png') }}" sizes="32x32">
+    <link rel="icon" type="image/png" href="{{ \App\Support\PublicAsset::url('/favicon-192.png') }}" sizes="192x192">
+    <link rel="apple-touch-icon" href="{{ \App\Support\PublicAsset::url('/apple-touch-icon.png') }}">
     <script nonce="{{ Vite::cspNonce() }}">
         (() => {
             const key = 'slipnote-theme'

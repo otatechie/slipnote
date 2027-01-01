@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PublicAsset;
 use App\Tenancy\Tenancy;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -16,6 +17,7 @@ class HandleInertiaRequests extends Middleware
 
         return array_merge(parent::share($request), [
             'csrf_token' => csrf_token(),
+            'logoUrl' => PublicAsset::url('/logo-mark.png'),
             'ambassadorFormUrl' => config('noteshare.ambassador_form_url'),
             'flash' => [
                 'success' => $session->get('success'),

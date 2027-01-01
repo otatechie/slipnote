@@ -8,7 +8,7 @@
     <header class="mb-6">
         <a href="{{ route('welcome') }}"
            class="-my-2.5 inline-flex min-h-11 items-center gap-2 text-[15px] font-bold text-ink transition hover:opacity-80">
-            <img src="/logo-mark.png" alt="" class="size-6 shrink-0">
+            <img src="{{ \App\Support\PublicAsset::url('/logo-mark.png') }}" alt="" class="size-6 shrink-0">
             SlipNote
         </a>
         <h1 class="op-title mt-3 text-[2.15rem] font-bold text-ink">For schools</h1>

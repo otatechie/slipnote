@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Course;
 use App\Models\Material;
+use App\Support\PublicAsset;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -48,7 +49,7 @@ class SearchIndexingTest extends TestCase
         $this->get('/'.$this->workspace->slug)
             ->assertOk()
             ->assertSee('property="og:title" content="Test Workspace · SlipNote"', false)
-            ->assertSee('property="og:image" content="'.url('/og.png').'"', false);
+            ->assertSee('property="og:image" content="'.url(PublicAsset::url('/og.png')).'"', false);
     }
 
     public function test_the_preview_card_never_carries_the_owner_secret(): void
@@ -142,7 +143,8 @@ class SearchIndexingTest extends TestCase
     {
         $robots = file_get_contents(public_path('robots.txt'));
 
-        foreach (['/build/', '/logo-mark.png$', '/favicon.ico$', '/favicon-192.png$', '/og.png$'] as $rule) {
+        // No "$" on the icons: their links carry a ?v= hash.
+        foreach (['/build/', '/logo-mark.png', '/favicon.ico', '/favicon-192.png', '/og.png'] as $rule) {
             $this->assertStringContainsString("\nAllow: {$rule}\n", $robots);
         }
         $this->assertStringContainsString("\nDisallow: /\n", $robots);

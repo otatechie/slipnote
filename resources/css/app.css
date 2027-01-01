@@ -63,8 +63,8 @@
                                     under the blue accent without a warm clash */
     --color-surface: #ffffff;    /* cards / panels — pure white, lifts cleanly off the page */
     --color-teal: #2450c8;       /* headings + link/accent — deep royal blue, AA on the page (6.0:1) */
-    --color-neon: #386bf3;       /* PRIMARY button fill — logo royal blue. White label passes AA
-                                    (4.6:1) — see .bg-neon.text-white below. */
+    --color-neon: #2e58f5;       /* PRIMARY button fill — the logo tile's blue. White label passes AA
+                                    (5.5:1) — see .bg-neon.text-white below. */
     --color-sky: #d8e0ef;        /* hairline borders, quiet fills — soft cool blue-grey */
     --color-ink: #1d2128;        /* body text — charcoal */
     --color-muted: #5a6472;      /* secondary text — cool blue-grey, AA-safe on the off-white page */

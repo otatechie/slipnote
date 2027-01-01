@@ -12,13 +12,13 @@
         <meta property="og:title" content="SlipNote: Never ask “who has the notes?” again">
         <meta property="og:description" content="One link for your whole class's notes and slides, sorted by course. Free, no accounts, no setup.">
         <meta property="og:url" content="{{ url('/') }}">
-        <meta property="og:image" content="{{ url('/og.png') }}">
+        <meta property="og:image" content="{{ url(\App\Support\PublicAsset::url('/og.png')) }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:title" content="SlipNote: Never ask “who has the notes?” again">
         <meta name="twitter:description" content="One link for your whole class's notes and slides, sorted by course. Free, no accounts, no setup.">
-        <meta name="twitter:image" content="{{ url('/og.png') }}">
+        <meta name="twitter:image" content="{{ url(\App\Support\PublicAsset::url('/og.png')) }}">
 
         {{-- The site name Google shows above a result. --}}
         <script type="application/ld+json">
@@ -53,7 +53,7 @@
         <header class="sticky top-0 z-30 bg-linear-to-b from-base from-50% to-transparent px-3 pt-3 sm:px-6 sm:pt-4">
             <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 rounded-full bg-surface pl-4 pr-2 shadow-[0_1px_2px_rgba(16,24,40,0.06),0_10px_30px_-12px_rgba(16,24,40,0.18)] ring-1 ring-sky/60 sm:h-16 sm:pl-6 sm:pr-3">
                 <a href="{{ route('welcome') }}" class="inline-flex items-center gap-1.5 text-[16px] font-bold text-ink">
-                    <img src="/logo-mark.png" alt="" class="size-6">
+                    <img src="{{ \App\Support\PublicAsset::url('/logo-mark.png') }}" alt="" class="size-6">
                     SlipNote
                 </a>
                 <nav class="flex items-center gap-1" aria-label="Main navigation">
@@ -140,7 +140,7 @@
 
                                 <div class="lp-mine ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-md p-1.5">
                                     <div class="flex items-center gap-2.5 lp-bubble rounded-xl bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,0.08)]">
-                                        <img src="/logo-mark.png" alt="" class="size-9 shrink-0 rounded-lg">
+                                        <img src="{{ \App\Support\PublicAsset::url('/logo-mark.png') }}" alt="" class="size-9 shrink-0 rounded-lg">
                                         <div class="min-w-0">
                                             <p class="truncate text-[13px] font-semibold text-ink">ECON Level 200</p>
                                             <p class="truncate text-[12px] text-muted">6 courses · 48 files · {{ $heroHost }}</p>

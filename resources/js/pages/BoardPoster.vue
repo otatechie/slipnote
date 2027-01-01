@@ -70,7 +70,7 @@ function print() {
             <!-- Every block keeps its height (shrink-0): squeezed, the name was the one that vanished. -->
             <div class="flex h-full flex-col px-[9cqw] pb-[5cqw] pt-[6cqw] [&>*]:shrink-0">
                 <p class="flex items-center gap-[1.6cqw] text-[3.4cqw] font-bold tracking-[-0.01em]">
-                    <img src="/logo-mark.png" alt="" class="size-[5cqw]">
+                    <img :src="$page.props.logoUrl" alt="" class="size-[5cqw]">
                     SlipNote
                 </p>
 

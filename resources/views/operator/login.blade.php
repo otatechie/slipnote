@@ -3,7 +3,7 @@
     <header class="mb-7 text-center">
         <a href="/"
            class="mb-3 inline-flex items-center gap-2 py-1 text-[16px] font-bold tracking-[-0.01em] text-teal transition hover:opacity-80">
-            <img src="/logo-mark.png" alt="" class="size-7 shrink-0">
+            <img src="{{ \App\Support\PublicAsset::url('/logo-mark.png') }}" alt="" class="size-7 shrink-0">
             SlipNote
         </a>
         <h1 class="op-title text-[2.15rem] font-bold text-ink">Operator</h1>

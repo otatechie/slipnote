@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ ($title ?? 'Operator') }} · SlipNote</title>
-    <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
+    <link rel="icon" href="{{ \App\Support\PublicAsset::url('/favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ \App\Support\PublicAsset::url('/favicon-32.png') }}" sizes="32x32">
     <meta name="robots" content="noindex,nofollow">
     <script nonce="{{ Vite::cspNonce() }}">
         (() => {

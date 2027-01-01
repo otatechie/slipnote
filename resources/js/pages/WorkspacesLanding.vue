@@ -140,7 +140,7 @@ function confirmForget() {
             <header class="mb-7 text-center">
                 <a href="/"
                    class="mb-3 inline-flex items-center gap-2 py-1 text-[16px] font-bold tracking-[-0.01em] text-teal transition hover:opacity-80">
-                    <img src="/logo-mark.png" alt="" class="size-7 shrink-0">
+                    <img :src="$page.props.logoUrl" alt="" class="size-7 shrink-0">
                     SlipNote
                 </a>
                 <template v-if="receipt.ownerUrl">
