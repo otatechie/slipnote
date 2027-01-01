@@ -1,5 +1,5 @@
 // Builds every icon in public/ from logo-mark.svg. Run: node resources/brand/make-icons.mjs
-// The two banners keep their wordmark: only the mark is redrawn in place.
+// The share image and the README banner are drawn whole: the mark and the name in the site's Inter.
 // Links to these files carry a hash of their contents (App\Support\PublicAsset), so new icons get new URLs.
 import { chromium } from 'playwright'
 import fs from 'fs'
@@ -26,13 +26,24 @@ async function png(source, size, file, { opaque = false } = {}) {
 await png(svg, 176, 'logo-mark.png')
 await png(svg, 512, 'icon-512.png')
 await png(svg, 192, 'favicon-192.png')
-await png(svg, 32, 'favicon-32.png')
+
+// Small sizes are rendered from the mark's 24-unit grid at whole-pixel scales (×0.5, ×1, ×2), so the straight runs
+// of the wire sit on pixel boundaries instead of blurring across two. At 16px the hook keeps only its top run.
+const path24 = /<path d="([^"]+)"/.exec(svg)[1]
+const small = size => {
+    const k = size / 32, hook = size === 16 ? path24.replace(/L9\.5 10A3\.5.*$/, 'L10 10') : path24
+    const nudge = size === 16 ? 0.5 : 0
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">${svg.match(/<defs>[\s\S]*?<\/defs>/)[0].replace(/(x1|x2|y1|y2)="[\d.]+"/g, m => m.replace(/[\d.]+/, v => String(Number(v) * size / 128)))}`
+        + `<rect width="${size}" height="${size}" rx="${size * 28 / 128}" fill="url(#tile)"/>`
+        + `<path d="${hook}" transform="translate(${4 * k + nudge} ${4 * k + nudge}) scale(${k})" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+}
+await png(small(32), 32, 'favicon-32.png')
 await png(square, 180, 'apple-touch-icon.png', { opaque: true })
 await png(maskable, 512, 'icon-512-maskable.png', { opaque: true })
 
 // favicon.ico: the 16, 32 and 48 px renders wrapped in an ICO directory.
 const frames = []
-for (const s of [16, 32, 48]) frames.push(await png(svg, s))
+for (const s of [16, 32, 48]) frames.push(await png(small(s), s))
 const head = Buffer.alloc(6 + 16 * frames.length)
 head.writeUInt16LE(1, 2); head.writeUInt16LE(frames.length, 4)
 let offset = head.length
@@ -43,29 +54,15 @@ frames.forEach((f, i) => {
 })
 fs.writeFileSync(pub('favicon.ico'), Buffer.concat([head, ...frames]))
 
-// Banners: find the old mark (the non-background pixels left of the wordmark) and draw the new one over it.
-for (const file of ['og.png', 'logo-banner.png']) {
-    const data = 'data:image/png;base64,' + fs.readFileSync(pub(file)).toString('base64')
-    await page.setContent('<canvas></canvas>')
-    const out = await page.evaluate(async ([src, mark]) => {
-        const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s })
-        const img = await load(src), c = document.querySelector('canvas'), x = c.getContext('2d')
-        c.width = img.width; c.height = img.height; x.drawImage(img, 0, 0)
-        const d = x.getImageData(0, 0, 430, c.height), bg = d.data.slice(0, 4)
-        let l = 1e9, t = 1e9, r = 0, b = 0
-        for (let i = 0; i < d.data.length; i += 4) {
-            const p = d.data.subarray(i, i + 4)
-            if (bg[3] === 0 ? p[3] < 8 : Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) < 24) continue
-            const px = (i / 4) % 430, py = Math.floor(i / 4 / 430)
-            l = Math.min(l, px); t = Math.min(t, py); r = Math.max(r, px); b = Math.max(b, py)
-        }
-        const size = Math.max(r - l, b - t) + 1
-        x.clearRect(l - 2, t - 2, size + 4, size + 4)
-        if (bg[3] !== 0) { x.fillStyle = `rgb(${bg[0]},${bg[1]},${bg[2]})`; x.fillRect(l - 2, t - 2, size + 4, size + 4) }
-        x.drawImage(await load(mark), l, t, size, size)
-        return [c.toDataURL('image/png').split(',')[1], l, t, size]
-    }, [data, url(svg)])
-    fs.writeFileSync(pub(file), Buffer.from(out[0], 'base64'))
-    console.log(file, 'mark at', out.slice(1).join(','))
+// The share image and the README banner: the mark beside the name in Inter Bold, as the site's header sets it.
+const inter = fs.readFileSync(path.join(root, 'resources/fonts/Inter-Latin.woff2')).toString('base64')
+for (const [file, background] of [['og.png', '#f3f5fa'], ['logo-banner.png', 'transparent']]) {
+    await page.setContent(`<style>
+        @font-face { font-family: Inter; src: url(data:font/woff2;base64,${inter}) format('woff2'); font-weight: 100 900; }
+        body { margin: 0; width: 1200px; height: 630px; background: ${background}; display: flex; align-items: center; justify-content: center; gap: 32px; }
+        span { font: 700 104px/1 Inter, sans-serif; letter-spacing: -0.02em; color: #2e58f5; padding-bottom: 6px; }
+    </style><img src="${url(svg)}" width="146" height="146"><span>SlipNote</span>`)
+    await page.evaluate(() => document.fonts.ready)
+    fs.writeFileSync(pub(file), await page.screenshot({ omitBackground: background === 'transparent' }))
 }
 await browser.close()

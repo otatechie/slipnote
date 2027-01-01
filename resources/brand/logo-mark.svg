@@ -6,11 +6,11 @@
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#tile)"/>
-  <!-- A slip pocket with a thumb cut-out, a note tucked in it, and a paperclip holding the note. -->
+  <!-- A paperclip bent into a folder: one wire over the tab, round the folder, then hooked back inside, ending in a curl.
+       Drawn on the 24-unit grid of the site's Kubai icons, with their folder's outline, so it sits with them. -->
   <g id="mark">
-    <rect x="14" y="36" width="100" height="70" rx="10" fill="#E3A62E"/>
-    <rect x="30" y="24" width="58" height="52" rx="5" fill="#FFFDF7"/>
-    <path d="M14 66a10 10 0 0 1 10-10h20a14 14 0 0 0 28 0h32a10 10 0 0 1 10 10v30a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10z" fill="#FFCC55"/>
-    <path d="M96 50v30a13 13 0 0 1-26 0V40a6.5 6.5 0 0 1 13 0v34" fill="none" stroke="#0F1F52" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(18 18) scale(3.83)">
+      <path d="M19 6L12.165 6C11.808 6 11.553 6 11.347 5.901C11.142 5.803 10.983 5.603 10.76 5.324L9.711 4.013C9.376 3.595 9.137 3.296 8.829 3.148C8.521 3 8.138 3 7.602 3L5.06 3C3.797 3 2.996 3 2.498 3.498C2 3.996 2 4.797 2 6.06L2 15.15C2 17.565 2 19.096 2.952 20.048C3.904 21 5.435 21 7.85 21L16.15 21C18.565 21 20.096 21 21.048 20.048C22 19.096 22 17.565 22 15.15L22 13.5A3.5 3.5 0 0 0 18.5 10L9.5 10A3.5 3.5 0 0 0 6 13.5A3.5 3.5 0 0 0 9.5 17L12.75 17A1.75 1.75 0 0 0 14.5 15.25" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
   </g>
 </svg>

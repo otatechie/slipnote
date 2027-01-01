@@ -126,6 +126,10 @@ rate-limited, and hidden when `MAIL_MAILER` is `log` or `array`.
 - **Workspace isolation** — course queries are globally scoped to the resolved
   workspace, `workspace_id` is never mass-assignable, and owner/unlock session
   keys are isolated per workspace.
+- **No tracking cookies** — the only cookies are the session, the browser's
+  own tokens and preferences, all strictly necessary; a `?ref=` code from an
+  ambassador's or outreach link is kept in the session for the visit, never in
+  a cookie of its own. Visit counts are daily totals on the server.
 - **Operator dashboard** — gated by `OPERATOR_SECRET` with timing-safe
   comparison, rate limiting, and session storage (never in URLs); `/operator`
   returns `404` when unset.
@@ -157,6 +161,15 @@ rate-limited, and hidden when `MAIL_MAILER` is `log` or `array`.
 - **Access logs:** `?owner=` redirects immediately to a clean URL, but that
   single GET request still reaches web-server access logs. If you retain
   access logs, strip or redact `owner=` query strings.
+
+## Logo and icons
+
+The mark is a paperclip bent into a folder, drawn once in
+`resources/brand/logo-mark.svg` on the 24-unit grid of the site's Kubai icons.
+`node resources/brand/make-icons.mjs` rebuilds every icon, the favicons (fitted
+to whole pixels at 16, 32 and 48px) and the two banners from it. Pages link
+these files through `App\Support\PublicAsset`, which adds a hash of the file,
+so a new logo reaches browsers that cached the old one.
 
 ## License
 
