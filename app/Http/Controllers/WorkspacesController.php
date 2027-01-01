@@ -76,6 +76,7 @@ class WorkspacesController extends Controller
 
         if (($referrer = Referral::read($request)) !== null) {
             $workspace->forceFill(['referrer' => $referrer])->save();
+            Referral::forget($request);
         }
 
         session()->regenerate();
@@ -83,7 +84,6 @@ class WorkspacesController extends Controller
 
         return back()
             ->withCookie(RecentWorkspaces::add($request, $workspace))
-            ->withCookie(Referral::forget())
             ->with([
                 'createdName' => $workspace->name,
                 'createdUrl' => route('courses.index', ['workspace' => $workspace->slug]),

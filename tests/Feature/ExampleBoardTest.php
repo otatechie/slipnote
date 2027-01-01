@@ -55,7 +55,7 @@ class ExampleBoardTest extends TestCase
 
         $this->get('/demo?ref=via-scotland')
             ->assertRedirect(route('courses.index', ['workspace' => $board->slug]))
-            ->assertCookie('slipnote_ref', 'via-scotland');
+            ->assertSessionHas('referral', 'via-scotland');
     }
 
     public function test_no_demo_until_it_is_set_or_once_it_is_archived(): void

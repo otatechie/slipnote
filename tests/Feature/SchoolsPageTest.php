@@ -153,10 +153,9 @@ class SchoolsPageTest extends TestCase
     public function test_an_enquiry_says_which_link_brought_the_school(): void
     {
         config(['noteshare.operator_secret' => 'op-secret']);
-        // The ref is kept when the page is opened with it, then sent with the form.
-        $this->get('/schools?ref=via-whatsapp')->assertCookie('slipnote_ref', 'via-whatsapp');
-        $this->withCookie('slipnote_ref', 'via-whatsapp')->post('/schools', $this->form());
-        $this->flushHeaders();
+        // The ref is kept when the page is opened with it, then read when the form is sent.
+        $this->get('/schools?ref=via-whatsapp')->assertSessionHas('referral', 'via-whatsapp');
+        $this->withSession(['referral' => 'via-whatsapp'])->post('/schools', $this->form());
 
         $this->assertSame('via-whatsapp', Suggestion::firstOrFail()->schoolEnquiry()['ref']);
         $this->withSession(['operator_fp' => hash('sha256', 'op-secret')])

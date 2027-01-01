@@ -31,37 +31,38 @@ class AmbassadorProgramTest extends TestCase
         return $this;
     }
 
-    // --- The cookie ---
+    // --- Keeping the ref ---
 
-    public function test_a_valid_ref_on_any_page_is_kept_in_a_cookie(): void
+    public function test_a_valid_ref_on_any_page_is_kept_for_the_visit_without_a_cookie_of_its_own(): void
     {
-        $this->get('/?ref=Kwame')->assertOk()->assertCookie('slipnote_ref', 'kwame');
-        $this->get('/start?ref=knust-ama')->assertOk()->assertCookie('slipnote_ref', 'knust-ama');
+        $this->get('/?ref=Kwame')->assertOk()->assertSessionHas('referral', 'kwame')->assertCookieMissing('slipnote_ref');
+        $this->flushSession();
+        $this->get('/start?ref=knust-ama')->assertOk()->assertSessionHas('referral', 'knust-ama');
     }
 
     public function test_a_malformed_ref_is_ignored(): void
     {
-        $this->get('/?ref=<script>')->assertOk()->assertCookieMissing('slipnote_ref');
-        $this->get('/?ref='.str_repeat('a', 41))->assertOk()->assertCookieMissing('slipnote_ref');
-        $this->get('/?ref[]=x')->assertOk()->assertCookieMissing('slipnote_ref');
+        $this->get('/?ref=<script>')->assertOk()->assertSessionMissing('referral');
+        $this->get('/?ref='.str_repeat('a', 41))->assertOk()->assertSessionMissing('referral');
+        $this->get('/?ref[]=x')->assertOk()->assertSessionMissing('referral');
     }
 
     public function test_first_touch_wins_so_ambassadors_cannot_poach_each_other(): void
     {
-        $this->withCookie('slipnote_ref', 'kwame')
+        $this->withSession(['referral' => 'kwame'])
             ->get('/?ref=yaw')
             ->assertOk()
-            ->assertCookieMissing('slipnote_ref'); // no new cookie set; the old one stands
+            ->assertSessionHas('referral', 'kwame'); // the first one stands
     }
 
     // --- Attribution at creation ---
 
-    public function test_creating_a_board_with_a_ref_cookie_records_the_referrer_and_clears_the_cookie(): void
+    public function test_creating_a_board_with_a_ref_records_the_referrer_and_forgets_the_ref(): void
     {
-        $this->withCookie('slipnote_ref', 'kwame')
+        $this->withSession(['referral' => 'kwame'])
             ->post(route('workspaces.store'), ['name' => 'Physics Level 200'])
             ->assertRedirect()
-            ->assertCookieExpired('slipnote_ref');
+            ->assertSessionMissing('referral');
 
         $this->assertSame('kwame', Workspace::firstOrFail()->referrer);
     }
@@ -86,8 +87,7 @@ class AmbassadorProgramTest extends TestCase
     {
         Ambassador::create(['name' => 'Kwame', 'slug' => 'kwame']);
         foreach (['via-whatsapp', 'via-whatsapp', 'kwame', 'kwmae'] as $ref) {
-            $this->withCookie('slipnote_ref', $ref)->post(route('workspaces.store'), ['name' => 'Board '.Str::random(4)]);
-            $this->flushHeaders();
+            $this->withSession(['referral' => $ref])->post(route('workspaces.store'), ['name' => 'Board '.Str::random(4)]);
         }
 
         $html = $this->asOperator()->get(route('operator.dashboard', ['tab' => 'ambassadors']))->assertOk()->getContent();
