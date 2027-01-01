@@ -31,10 +31,18 @@ Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
   owner only, or rotate the owner link.
 - **Anonymous download & preview** — files are grouped by section and
   addressed by random download tokens. PDFs and images preview inline; other
-  types download. Whole sections can also be downloaded as a single streamed
-  ZIP.
+  types download. Download a whole section as one streamed ZIP, or tick files
+  across sections (up to 500) and download just those, in a folder per
+  section. Every file has a **Copy link** that opens its course with the file
+  highlighted.
+- **Course layout** — on screens 1024px and wider, Notes, Slides and Past
+  Papers sit side by side as columns that scroll on their own; phones get one
+  page with pinned links to each section.
 - **Live search & sort** — multi-word, separator-tolerant search over titles
   and filenames, with Newest, Oldest, A–Z, and owner-arranged board order.
+- **Sharing** — after an upload, one tap shares it to the class's WhatsApp
+  or Telegram group; a board shares through the phone's share sheet or a
+  copied link.
 - **QR code & classroom poster** — every board has a downloadable PNG QR code
   and a printable A4 poster (`/<workspace>/poster`) for walls and handouts.
 - **Optional Telegram notifications** — set `TELEGRAM_BOT_TOKEN` and
@@ -50,6 +58,8 @@ Built with Laravel 13 + Inertia + Vue 3, Tailwind v4, SQLite.
   only the owner holds. `/llms.txt` describes the site; `robots.txt` keeps
   crawlers to the public pages, shuts AI training crawlers out entirely, and
   declares `ai-train=no` as a content signal.
+- **Any alphabet** — course codes and board names can be written in any
+  script, and right-to-left names (Arabic, Hebrew) display correctly.
 - Dark mode and mobile-first layout.
 
 ## Requirements
@@ -92,7 +102,8 @@ as `PHYS 101` and title, unique by code within the board ignoring case), edit
 them (keeping `/c/<slug>` links stable), delete a course with its files
 (typing its name first if it has any), move a finished course into the board's
 folded **Past courses** (files and links keep working), reorder courses and files, pin, rename
-or move files, and bulk-delete.
+or move files, move ticked files to another section or drag a file to a spot in
+another column, and bulk-delete.
 
 Boards with no files that nobody opens for 30 days (90 if courses are set up)
 are pruned automatically (owners with a recovery email are warned 7 days ahead). Boards with files are never
