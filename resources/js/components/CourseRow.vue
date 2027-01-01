@@ -35,9 +35,9 @@ function plural(n, word) {
         <!-- On a phone the name runs on from the code, so a row is two lines, not three. -->
         <div class="flex items-start gap-3">
             <p class="line-clamp-2 min-w-0 flex-1 wrap-break-word text-[15px] leading-snug sm:line-clamp-none">
-                <span class="font-bold tracking-tight text-ink sm:line-clamp-2">{{ course.code }}</span>
-                <template v-if="course.title !== course.code">{{ ' ' }}<span
-                    class="text-[14px] text-muted sm:mt-0.5 sm:line-clamp-2 sm:text-[13px]">{{ course.title }}</span></template>
+                <span dir="auto" class="font-bold tracking-tight text-ink sm:line-clamp-2 sm:text-left">{{ course.code }}</span>
+                <template v-if="course.title !== course.code">{{ ' ' }}<span dir="auto"
+                    class="text-[14px] text-muted sm:mt-0.5 sm:line-clamp-2 sm:text-left sm:text-[13px]">{{ course.title }}</span></template>
             </p>
             <!-- In the card's corner, so the file counts below line up. A phone has it beside the count. -->
             <span v-if="course.new_count > 0"

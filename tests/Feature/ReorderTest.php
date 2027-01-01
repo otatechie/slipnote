@@ -234,4 +234,13 @@ class ReorderTest extends TestCase
         $this->assertNull($theirs->fresh()->position);
         $this->assertSame(0, $mine->fresh()->position);
     }
+
+    public function test_the_owner_is_told_the_new_order_was_saved(): void
+    {
+        $a = $this->addFile('a.pdf');
+        $b = $this->addFile('b.pdf');
+        $this->unlockOwnerSession();
+
+        $this->arrange([$b, $a])->assertSessionHas('notice', 'New order saved');
+    }
 }

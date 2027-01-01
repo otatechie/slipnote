@@ -18,6 +18,9 @@ class Material extends Model
     /** Pinned files per section: a few lead it, or nothing does. */
     public const MAX_PINNED_PER_SECTION = 3;
 
+    /** Files in one picked download: their ids travel in the link, so it can't grow forever. */
+    public const MAX_SELECTED_DOWNLOAD = 500;
+
     protected $fillable = [
         'section',
         'title',

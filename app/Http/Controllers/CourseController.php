@@ -154,31 +154,28 @@ class CourseController extends Controller
             'ids.*' => 'integer|distinct',
         ]);
 
-        // Only this section's files; an id from anywhere else is skipped.
-        $here = array_flip($course->materials()->where('section', $data['section'])->pluck('id')->all());
-        $ids = array_values(array_filter($data['ids'], fn ($id) => isset($here[$id])));
-
-        DB::transaction(function () use ($course, $ids) {
-            foreach ($ids as $position => $id) {
-                $course->materials()->whereKey($id)->update(['position' => $position]);
-            }
-        });
+        DB::transaction(fn () => $this->arrange($course, $data['section'], $data['ids']));
 
         // The clean URL: no search, and the default sort is now the board order.
-        return redirect()->route('course.show', ['workspace' => $workspace->slug, 'slug' => $course->slug]);
+        return redirect()->route('course.show', ['workspace' => $workspace->slug, 'slug' => $course->slug])
+            ->with('notice', 'New order saved');
+    }
+
+    private function arrange(Course $course, string $section, array $ids): void
+    {
+        // Only this section's files; an id from anywhere else is skipped.
+        $here = array_flip($course->materials()->where('section', $section)->pluck('id')->all());
+        $ids = array_values(array_filter($ids, fn ($id) => isset($here[$id])));
+
+        foreach ($ids as $position => $id) {
+            $course->materials()->whereKey($id)->update(['position' => $position]);
+        }
     }
 
     public function downloadSection(Request $request, string $workspaceSlug, string $slug, string $section)
     {
         abort_unless(isset(Material::SECTIONS[$section]), 404);
-
-        $key = 'section_zip:'.ClientKey::of($request).':'.$this->workspace()->id;
-        $anyKey = 'section_zip_any:'.ClientKey::of($request);
-        if (RateLimiter::tooManyAttempts($key, 10) || RateLimiter::tooManyAttempts($anyKey, 20)) {
-            abort(429, 'Too many section downloads. Try again in a few minutes.');
-        }
-        RateLimiter::hit($key, 600);
-        RateLimiter::hit($anyKey, 3600);
+        $this->limitZips($request);
 
         $course = Course::where('slug', $slug)->firstOrFail();
 
@@ -187,6 +184,42 @@ class CourseController extends Controller
             ->latest()
             ->get();
 
+        return $this->zipResponse($course, $materials, Str::slug(Material::SECTIONS[$section]));
+    }
+
+    /** The files a visitor ticked, from any section. A plain link, like the section's zip. */
+    public function downloadSelected(Request $request, string $workspaceSlug, string $slug)
+    {
+        $ids = $request->input('ids');
+        $ids = collect(is_string($ids) ? explode('-', $ids) : [])
+            ->filter(fn ($id) => ctype_digit($id) && strlen($id) < 19)
+            ->unique();
+        abort_if($ids->isEmpty(), 404);
+        abort_if($ids->count() > Material::MAX_SELECTED_DOWNLOAD, 422, 'That’s too many files at once. Pick up to '.Material::MAX_SELECTED_DOWNLOAD.'.');
+        $this->limitZips($request);
+
+        $course = Course::where('slug', $slug)->firstOrFail();
+
+        // Only this course's files; an id from anywhere else is skipped.
+        $materials = $course->materials()->whereIn('id', $ids)->latest()->get();
+
+        return $this->zipResponse($course, $materials, 'files');
+    }
+
+    /** One allowance for both kinds of zip, so picking files isn't a way round it. */
+    private function limitZips(Request $request): void
+    {
+        $key = 'section_zip:'.ClientKey::of($request).':'.$this->workspace()->id;
+        $anyKey = 'section_zip_any:'.ClientKey::of($request);
+        if (RateLimiter::tooManyAttempts($key, 10) || RateLimiter::tooManyAttempts($anyKey, 20)) {
+            abort(429, 'Too many downloads. Try again in a few minutes.');
+        }
+        RateLimiter::hit($key, 600);
+        RateLimiter::hit($anyKey, 3600);
+    }
+
+    private function zipResponse(Course $course, $materials, string $label)
+    {
         abort_if($materials->isEmpty(), 404);
 
         $free = disk_free_space(sys_get_temp_dir());
@@ -208,13 +241,13 @@ class CourseController extends Controller
         abort_if($slot === null, 503, 'Downloads are busy right now. Try again in a minute.');
 
         try {
-            return $this->buildSectionZip($course, $section, $materials);
+            return $this->buildZip($course, $materials, $label);
         } finally {
             $slot->release();
         }
     }
 
-    private function buildSectionZip(Course $course, string $section, $materials)
+    private function buildZip(Course $course, $materials, string $label)
     {
         $materials->each->setRelation('course', $course);
 
@@ -227,6 +260,8 @@ class CourseController extends Controller
             // "A.pdf" onto each other.
             $used = [];
             $added = 0;
+            // Week 1 in Notes and Week 1 in Slides stay told apart.
+            $folders = $materials->pluck('section')->unique()->count() > 1;
             foreach ($materials as $material) {
                 $realPath = Storage::disk('local')->path($material->stored_path);
                 if (! is_file($realPath)) {
@@ -236,6 +271,10 @@ class CourseController extends Controller
                 $name = $material->downloadName();
                 $ext = pathinfo($name, PATHINFO_EXTENSION);
                 $base = pathinfo($name, PATHINFO_FILENAME);
+                if ($folders) {
+                    $base = Material::SECTIONS[$material->section].'/'.$base;
+                    $name = Material::SECTIONS[$material->section].'/'.$name;
+                }
                 for ($n = 1; isset($used[mb_strtolower($name)]); $n++) {
                     $name = $ext !== '' ? "{$base} ({$n}).{$ext}" : "{$base} ({$n})";
                 }
@@ -258,8 +297,7 @@ class CourseController extends Controller
             abort(404);
         }
 
-        $sectionLabel = Str::slug(Material::SECTIONS[$section]);
-        $filename = "{$course->slug}-{$sectionLabel}.zip";
+        $filename = "{$course->slug}-{$label}.zip";
 
         return response()
             ->download($zipPath, $filename)
@@ -282,6 +320,63 @@ class CourseController extends Controller
         $count = $materials->count();
 
         return back()->with('notice', $count === 1 ? '1 file removed.' : "{$count} files removed.");
+    }
+
+    /** The owner moving the files they ticked to one section. */
+    public function bulkMove(Request $request, string $workspaceSlug, string $slug)
+    {
+        $workspace = $this->workspace();
+        abort_unless($this->isOwner(), 403);
+
+        $course = Course::where('slug', $slug)->firstOrFail();
+        $data = $request->validate([
+            'section' => 'required|in:'.implode(',', array_keys(Material::SECTIONS)),
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+            // The section's order with the file in it, when it was dropped at a chosen spot.
+            'order' => 'array',
+            'order.*' => 'integer|distinct',
+        ]);
+        $to = Material::SECTIONS[$data['section']];
+
+        [$count, $unpinned] = DB::transaction(function () use ($course, $data) {
+            $materials = $course->materials()
+                ->whereIn('id', $data['ids'])
+                ->where('section', '!=', $data['section'])
+                ->orderByDesc('pinned_at')
+                ->get();
+            $room = Material::MAX_PINNED_PER_SECTION
+                - $course->materials()->where('section', $data['section'])->whereNotNull('pinned_at')->count();
+            $unpinned = 0;
+
+            foreach ($materials as $material) {
+                $material->section = $data['section'];
+                // As when one file is moved: it leads its new section, like a new file.
+                $material->position = null;
+                if ($material->pinned_at !== null && $room-- <= 0) {
+                    $material->pinned_at = null;
+                    $unpinned++;
+                }
+                $material->save();
+            }
+            if ($materials->isNotEmpty()) {
+                $this->arrange($course, $data['section'], $data['order'] ?? []);
+            }
+
+            return [$materials->count(), $unpinned];
+        });
+
+        $moved = $count === 1 ? '1 file' : "{$count} files";
+
+        // As after a reorder: the clean URL shows the order the file was dropped into.
+        $next = empty($data['order']) ? back()
+            : redirect()->route('course.show', ['workspace' => $workspace->slug, 'slug' => $course->slug]);
+
+        return $next->with('notice', match (true) {
+            $count === 0 => "Already in {$to}",
+            $unpinned > 0 => "{$moved} moved to {$to}, {$unpinned} unpinned. {$to} can have ".Material::MAX_PINNED_PER_SECTION.' pinned.',
+            default => "{$moved} moved to {$to}",
+        });
     }
 
     /** The uploader's Undo for a batch: only files whose manage_token they were handed. */

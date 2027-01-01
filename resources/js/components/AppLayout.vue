@@ -27,7 +27,7 @@ const themeBtn = 'relative inline-flex size-6 cursor-pointer items-center justif
         <slot />
         <!-- Mirrors the homepage footer (layouts/app.blade.php), less its GitHub link: one line on wide screens, centred
              stack on phones. Extra bottom room on phones when a floating button would cover it. -->
-        <footer class="mt-auto border-t border-sky/60 py-6" :class="fabSpace ? 'pb-24 lg:pb-6' : ''">
+        <footer class="mt-auto border-t border-sky/60 py-6" :class="fabSpace ? 'pb-24 xl:pb-6' : ''">
             <div class="mx-auto flex max-w-5xl flex-col items-center gap-3 px-5 sm:px-6 lg:flex-row lg:justify-between lg:gap-8">
                 <p class="order-2 text-[13px] text-muted lg:order-1">&copy; {{ year }} SlipNote</p>
 

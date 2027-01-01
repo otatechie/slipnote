@@ -143,9 +143,11 @@ Route::middleware('workspace')->group(function () {
 
     Route::get('/{workspace}/c/{slug}', [CourseController::class, 'show'])->name('course.show');
     Route::get('/{workspace}/c/{slug}/download/{section}', [CourseController::class, 'downloadSection'])->name('course.download-section');
+    Route::get('/{workspace}/c/{slug}/download-selected', [CourseController::class, 'downloadSelected'])->name('course.download-selected');
     Route::post('/{workspace}/c/{slug}/upload', [CourseController::class, 'upload'])->name('course.upload');
 
     Route::delete('/{workspace}/c/{slug}/materials', [CourseController::class, 'bulkDelete'])->name('course.bulk-delete');
+    Route::post('/{workspace}/c/{slug}/materials/move', [CourseController::class, 'bulkMove'])->name('course.bulk-move');
     Route::delete('/{workspace}/c/{slug}/undo', [CourseController::class, 'undoUpload'])->name('course.undo-upload');
     Route::delete('/{workspace}/c/{slug}/mine/{material}', [CourseController::class, 'destroyMine'])->name('material.destroy-mine');
 

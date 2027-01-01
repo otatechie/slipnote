@@ -477,7 +477,7 @@ function persistOrder() {
             </div>
 
             <header class="mb-2.5 flex items-center justify-between gap-4 pt-1 sm:sticky sm:top-0 sm:z-10 sm:bg-base sm:py-3">
-                <h1 class="op-title min-w-0 text-balance wrap-break-word font-bold text-ink"
+                <h1 dir="auto" class="op-title min-w-0 text-balance wrap-break-word text-left font-bold text-ink"
                     :class="longName ? 'text-[1.35rem] sm:text-[1.6rem]' : 'text-[1.6rem] sm:text-[1.85rem]'">{{ workspace.name }}</h1>
                 <button v-if="isOwner && totalCourses > 0" type="button" @click="openCreate"
                     class="op-press hidden h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex">
@@ -955,15 +955,15 @@ function persistOrder() {
                 <div class="pop-scrim absolute inset-0 bg-black/30 backdrop-blur-sm" @click="confirmingDelete = false"></div>
                 <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div aria-hidden="true" class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
-                    <h2 id="deleteTitle" class="text-[15px] font-semibold text-ink">Delete "{{ workspace.name }}"?</h2>
+                    <h2 id="deleteTitle" class="text-[15px] font-semibold text-ink">Delete "<bdi>{{ workspace.name }}</bdi>"?</h2>
                     <p id="deleteDesc" class="mt-2 text-[13px] leading-relaxed text-muted">
                         Every course and {{ totalFiles === 1 ? 'the 1 file' : `all ${totalFiles} files` }} on it go for good, for everyone with the link. This can't be undone.
                     </p>
                     <form @submit.prevent="deleteBoard" class="mt-4">
                         <label for="deleteConfirmName" class="mb-1.5 block text-[13px] font-semibold text-ink">
-                            Type <span class="select-all font-bold">{{ workspace.name }}</span> to confirm
+                            Type <bdi class="select-all font-bold">{{ workspace.name }}</bdi> to confirm
                         </label>
-                        <input id="deleteConfirmName" v-model="deleteForm.confirmName" type="text" data-autofocus
+                        <input id="deleteConfirmName" v-model="deleteForm.confirmName" type="text" dir="auto" data-autofocus
                             autocomplete="off" autocapitalize="off" spellcheck="false"
                             :aria-invalid="errors.confirmName ? 'true' : undefined"
                             :aria-describedby="errors.confirmName ? 'deleteError' : undefined"

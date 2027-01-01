@@ -154,7 +154,7 @@ const materialsBySection = computed(() => {
     return map
 })
 
-// A long section shows its first rows and a "Show all"; search and select show
+// A long section shows its first rows and a "Show all"; a search shows
 // everything. Phones fold sooner, so every section is within a screen or two.
 const phoneQuery = window.matchMedia('(max-width: 639.98px)')
 const isPhone = ref(phoneQuery.matches)
@@ -162,13 +162,29 @@ const onPhoneChange = (e) => { isPhone.value = e.matches }
 phoneQuery.addEventListener('change', onPhoneChange)
 onBeforeUnmount(() => phoneQuery.removeEventListener('change', onPhoneChange))
 
-const fold = computed(() => isPhone.value ? { rows: 5, over: 7 } : { rows: 15, over: 20 })
+// Side by side once there's room and more than one section to show. Counted on
+// the whole course, so the page doesn't change shape while someone searches.
+const wideQuery = window.matchMedia('(min-width: 1024px)')
+const isWide = ref(wideQuery.matches)
+const onWideChange = (e) => { isWide.value = e.matches }
+wideQuery.addEventListener('change', onWideChange)
+onBeforeUnmount(() => wideQuery.removeEventListener('change', onWideChange))
+// The owner gets every section, empty ones too: a file has to have somewhere to be dragged.
+const columnCount = computed(() => Object.keys(props.sections)
+    .filter((key) => props.isOwner || props.sectionCounts[key] > 0).length)
+const columns = computed(() => isWide.value && props.resultCount > 0 && columnCount.value > 1)
+
+const fold = computed(() => {
+    if (isPhone.value) return { rows: 5, over: 7 }
+    // A column scrolls on its own, so there's nothing to fold.
+    return columns.value ? { rows: Infinity, over: Infinity } : { rows: 15, over: 20 }
+})
 const expanded = ref(new Set())
 
 function visibleMaterials(key) {
     if (reordering.value || savingOrder.value > 0) return arrangement.value[key] ?? []
     const all = materialsBySection.value[key]
-    if (all.length <= fold.value.over || expanded.value.has(key) || isFiltered.value || selecting.value) {
+    if (all.length <= fold.value.over || expanded.value.has(key) || isFiltered.value) {
         return all
     }
     return all.slice(0, fold.value.rows)
@@ -177,7 +193,7 @@ function visibleMaterials(key) {
 function showAll(key) {
     const next = materialsBySection.value[key][fold.value.rows]
     expanded.value.add(key)
-    nextTick(() => document.querySelector(`[data-material="${next?.id}"] a`)?.focus())
+    nextTick(() => document.querySelector(`[data-material="${next?.id}"] :is(a, input)`)?.focus())
 }
 
 // Jump buttons: reach Past papers without scrolling past every note.
@@ -188,8 +204,57 @@ function jumpTo(key) {
     const el = document.getElementById('sec-' + key)
     if (!el) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    jumpedTo = key
+    currentSection.value = key
     el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
     el.focus({ preventScroll: true })
+}
+
+// The jump button of the section being read is marked. A tapped one stays
+// marked until the reader scrolls: a short last section can't reach the top.
+const toolbar = ref(null)
+const showJumps = computed(() => props.resultCount > 6 && filledSections.value.length > 1 && !columns.value)
+const currentSection = ref(null)
+let jumpedTo = null
+let sectionCheckQueued = false
+
+function checkSection() {
+    sectionCheckQueued = false
+    if (!showJumps.value || !toolbar.value) return
+    const keys = filledSections.value
+    if (jumpedTo && keys.includes(jumpedTo)) {
+        currentSection.value = jumpedTo
+        return
+    }
+    const atEnd = window.scrollY > 0
+        && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 8
+    const line = toolbar.value.getBoundingClientRect().bottom + 40
+    const passed = keys.filter((key) => document.getElementById('sec-' + key)?.getBoundingClientRect().top <= line)
+    currentSection.value = atEnd ? keys.at(-1) : (passed.at(-1) ?? keys[0])
+}
+function queueSectionCheck() {
+    if (sectionCheckQueued) return
+    sectionCheckQueued = true
+    requestAnimationFrame(checkSection)
+}
+function forgetJump() { jumpedTo = null }
+const readerInput = ['wheel', 'touchmove', 'pointerdown', 'keydown']
+
+onMounted(() => {
+    checkSection()
+    window.addEventListener('scroll', queueSectionCheck, { passive: true })
+    readerInput.forEach((name) => window.addEventListener(name, forgetJump, { passive: true, capture: true }))
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', queueSectionCheck)
+    readerInput.forEach((name) => window.removeEventListener(name, forgetJump, { capture: true }))
+})
+watch([filledSections, columns], () => nextTick(checkSection))
+
+// On a phone the search scrolls away above the pinned jump buttons. Reached
+// from the keyboard there, it would be typed into unseen.
+function showSearch(event) {
+    if (event.target.getBoundingClientRect().top < 0) window.scrollTo({ top: 0 })
 }
 
 // "Download all" — zips a whole section (the exam-time need). Plain GET link.
@@ -207,6 +272,11 @@ const maxFileMb = Math.round(MAX_FILE_BYTES / 1048576)
 // a line of its own. Only a plain one: an emoji can be several characters long.
 function splitEnd(name) {
     return /[\w)\]]$/.test(name) ? [name.slice(0, -1), name.slice(-1)] : [name, '']
+}
+
+// The build rewrites CSS :dir(rtl) into a check on the page's language, so it can't be used for this.
+function startsRtl(name) {
+    return /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(name)
 }
 
 // Names like Week4_Renal_Notes_FINAL_v2 have no spaces, so on a phone they
@@ -580,15 +650,39 @@ watch(anyModalOpen, (open) => {
 const selecting = ref(false)
 const selected = ref([])
 
+// Picking swaps the bar and the rows' buttons, so everything above the reader
+// changes height. Hold what they were looking at where it was, clear of the bar.
+// Done by hand, as not every browser does it; the ones that do are told not to.
+async function keepPlace(anchor, change) {
+    if (!anchor || columns.value) return change()
+    const root = document.documentElement
+    const before = anchor.getBoundingClientRect().top
+    root.style.overflowAnchor = 'none'
+    change()
+    await nextTick()
+    if (anchor.isConnected) {
+        const bar = toolbar.value?.getBoundingClientRect().bottom ?? 0
+        const goal = Math.max(before, bar + 12)
+        window.scrollBy({ top: anchor.getBoundingClientRect().top - goal, behavior: 'instant' })
+    }
+    requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = '' }))
+}
+
 function stopSelecting() {
-    selected.value = []
-    selecting.value = false
+    const bar = toolbar.value?.getBoundingClientRect().bottom ?? 0
+    const topRow = [...document.querySelectorAll('[data-material]')].find((row) => row.getBoundingClientRect().top >= bar)
+    keepPlace(topRow, () => {
+        selected.value = []
+        selecting.value = false
+    })
 }
 const selectedCount = computed(() => selected.value.length)
 const allSelected = computed(() => selectedCount.value > 0 && selectedCount.value === props.materials.length)
 
+// A set, as every row asks and a course can hold 2,000 files.
+const selectedSet = computed(() => new Set(selected.value))
 function isSelected(id) {
-    return selected.value.includes(id)
+    return selectedSet.value.has(id)
 }
 
 function toggleSelect(id) {
@@ -603,6 +697,81 @@ function toggleSelectAll() {
     } else {
         selected.value = props.materials.map(m => m.id)
     }
+}
+
+// The whole row ticks its file; the tick box already does so itself.
+function onRowClick(e, id) {
+    if (!e.target.closest('label')) toggleSelect(id)
+}
+
+const selectedIn = (key) => materialsBySection.value[key].filter(m => isSelected(m.id)).length
+function toggleSelectSection(key) {
+    const ids = materialsBySection.value[key].map(m => m.id)
+    selected.value = selectedIn(key) === ids.length
+        ? selected.value.filter(id => !ids.includes(id))
+        : [...new Set([...selected.value, ...ids])]
+}
+
+// The button that was pressed is gone, so focus goes to that section's tick
+// box, or from the toolbar's button to the one for every file.
+// Only that section opens in full: opening them all pushed it off the screen.
+function startSelecting(key = null) {
+    keepPlace(key && document.getElementById('sec-' + key), () => {
+        if (key) expanded.value.add(key)
+        selecting.value = true
+    })
+    nextTick(() => document.querySelector(key ? `#sec-${key} input[type=checkbox]` : '#select-all')?.focus({ preventScroll: true }))
+}
+// Side by side, one Select beside the sort does for every column.
+const selectInToolbar = computed(() => columns.value && props.resultCount > 6)
+
+// A column clips what sticks out of it, so there an open menu is placed on the
+// window instead, and shuts when anything moves its row from under it.
+function placeMenu(e) {
+    const details = e.target
+    const menu = details.lastElementChild
+    menu.removeAttribute('style')
+    if (!details.open || !columns.value) return
+    const at = details.getBoundingClientRect()
+    const half = menu.offsetHeight / 2 + 8
+    menu.style.position = 'fixed'
+    menu.style.right = `${document.documentElement.clientWidth - at.left}px`
+    menu.style.top = `${Math.min(Math.max(at.top + at.height / 2, half), window.innerHeight - half)}px`
+}
+function closeMenus() {
+    document.querySelectorAll('[data-columns] details.op-menu[open]').forEach((menu) => menu.removeAttribute('open'))
+}
+// Capture hears the columns' own scrolling as well as the page's.
+onMounted(() => {
+    window.addEventListener('scroll', closeMenus, { passive: true, capture: true })
+    window.addEventListener('resize', closeMenus)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('scroll', closeMenus, { capture: true })
+    window.removeEventListener('resize', closeMenus)
+})
+
+// Matches Material::MAX_SELECTED_DOWNLOAD.
+const MAX_SELECTED_DOWNLOAD = 500
+// One file comes as itself, several as a zip.
+const selectedUrl = computed(() => {
+    if (selectedCount.value === 0 || selectedCount.value > MAX_SELECTED_DOWNLOAD) return null
+    if (selectedCount.value === 1) return props.materials.find(m => m.id === selected.value[0])?.download_url ?? null
+    return '/' + props.workspace.slug + '/c/' + props.course.slug + '/download-selected?ids=' + selected.value.join('-')
+})
+
+// Only sections that would change something.
+const moveTargets = computed(() => Object.keys(props.sections)
+    .filter((key) => selectedCount.value > selectedIn(key)))
+const moving = ref(false)
+function moveFiles(ids, key, order = null) {
+    if (moving.value) return
+    moving.value = true
+    router.post('/' + props.workspace.slug + '/c/' + props.course.slug + '/materials/move', { section: key, ids, ...(order && { order }) }, {
+        preserveScroll: true,
+        onSuccess: () => stopSelecting(),
+        onFinish: () => { moving.value = false },
+    })
 }
 
 // Reorder: the owner puts each section's files in order, and that order is
@@ -644,10 +813,15 @@ function moveFile(key, idx, dir) {
     })
 }
 
+// Side by side, a drag shows a line where the file would land, in its own
+// section or another. Stacked, only reordering drags, and rows move as it goes.
 let dragFrom = null
 function onFileDragStart(e, key, material) {
-    dragFrom = { key, id: material.id, order: idsIn(key) }
+    // A link inside the row can be dragged by anyone, and that starts here too.
+    if (!canCarry.value && !reordering.value) return
     e.dataTransfer.effectAllowed = 'move'
+    if (canCarry.value) carried.value = material
+    else dragFrom = { key, id: material.id, order: idsIn(key) }
 }
 function onFileDragOver(e, key, material) {
     if (!dragFrom || dragFrom.key !== key || material.pinned) return
@@ -661,6 +835,7 @@ function onFileDragOver(e, key, material) {
 function onFileDragEnd() {
     const from = dragFrom
     dragFrom = null
+    dropCarried()
     if (from && idsIn(from.key) !== from.order) saveArrangement(from.key)
 }
 
@@ -668,13 +843,85 @@ function onFileDragEnd() {
 // Done mid-save would otherwise show the last saved order, then jump.
 const savingOrder = ref(0)
 
+// Side by side, the owner drags a file to another section. "Move to" does the
+// same without a mouse.
+const canCarry = computed(() => columns.value && props.isOwner && !selecting.value)
+const carried = ref(null)
+const carriedOver = ref(null)
+// Where among that section's rows it would land; null when it can't be chosen.
+const dropAt = ref(null)
+function dropSpot(e, key) {
+    if (!canReorder.value || carried.value.pinned) return null
+    const rows = [...e.currentTarget.querySelectorAll('[data-material]')]
+    const below = rows.findIndex((row) => {
+        const box = row.getBoundingClientRect()
+        return e.clientY < box.top + box.height / 2
+    })
+    return Math.max(below === -1 ? rows.length : below, pinnedLead(key))
+}
+function onCarryOver(e, key) {
+    if (!carried.value || moving.value) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    const spot = dropSpot(e, key)
+    // Its own section only takes it at a new spot, so don't light up for less.
+    if (carried.value.section === key && spot === null) return
+    carriedOver.value = key
+    dropAt.value = spot
+}
+// Also fires on the way from one row to the next, so ask where the pointer is.
+function onCarryLeave(e) {
+    const box = e.currentTarget.getBoundingClientRect()
+    const inside = e.clientX > box.left && e.clientX < box.right && e.clientY > box.top && e.clientY < box.bottom
+    if (inside) return
+    carriedOver.value = null
+    dropAt.value = null
+}
+function onCarryDrop(e, key) {
+    if (!carried.value) return
+    e.preventDefault()
+    const { id, section, pinned } = carried.value
+    const spot = dropAt.value
+    const over = carriedOver.value
+    dropCarried()
+    if (section === key) {
+        if (spot === null) return showNotice(whyNoOrder(pinned))
+        const from = arrangement.value[key].findIndex(m => m.id === id)
+        const to = spot > from ? spot - 1 : spot
+        if (to === from) return
+        placeFile(key, from, to)
+        saveArrangement(key)
+    } else if (over === key) {
+        const order = spot === null ? null : arrangement.value[key].map(m => m.id)
+        order?.splice(spot, 0, id)
+        moveFiles([id], key, order)
+    }
+}
+function whyNoOrder(pinned) {
+    if (isFiltered.value) return 'Clear the search to put files in order.'
+    if (!canReorder.value) return `Sort by “${props.arranged ? 'Board order' : 'Newest first'}” to put files in order.`
+    return pinned ? 'Pinned files stay on top.' : ''
+}
+function dropCarried() {
+    carried.value = null
+    carriedOver.value = null
+    dropAt.value = null
+}
+// The line between two rows where the file would land.
+function dropLine(key, idx) {
+    if (carriedOver.value !== key || dropAt.value === null) return ''
+    if (dropAt.value === idx) return 'op-drop-before'
+    return dropAt.value === idx + 1 && idx === arrangement.value[key].length - 1 ? 'op-drop-after' : ''
+}
+
 function saveArrangement(key) {
+    // Before the request goes out, or the old order shows for a moment.
+    savingOrder.value++
     router.post('/' + props.workspace.slug + '/c/' + props.course.slug + '/reorder', {
         section: key,
         ids: arrangement.value[key].map(m => m.id),
     }, {
         preserveScroll: true,
-        onStart: () => { savingOrder.value++ },
         onFinish: () => { savingOrder.value-- },
         // Back to the saved order; the app-wide handler says what went wrong.
         onError: resetArrangement,
@@ -714,48 +961,40 @@ watch(() => props.materials, () => { selected.value = [] })
 
 <template>
     <Head :title="course.code + ' · ' + workspace.name" />
-    <AppLayout :fab-space="canUpload && !storageFull && resultCount > 0" own-notice>
-        <div class="op mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pb-6">
+    <AppLayout :fab-space="selecting || (canUpload && !storageFull && resultCount > 0)" own-notice>
+        <div class="op mx-auto flex w-full flex-1 flex-col px-5 pb-6"
+             :class="!columns ? 'max-w-3xl' : (columnCount > 2 ? 'max-w-6xl' : 'max-w-5xl')">
 
             <header class="mb-4 flex items-center justify-between gap-4 pt-6 sm:pt-8">
                 <div class="min-w-0">
                     <Link :href="courseListUrl()"
                           class="op-kicker group -mt-2 mb-0 inline-flex min-h-11 items-center gap-1.5 text-[11px] font-semibold uppercase text-muted transition hover:text-neon sm:mt-0 sm:mb-1 sm:min-h-0">
                         <Icon name="arrow-left" class="size-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-x-0.5" />
-                        <span class="truncate">{{ workspace.name }}</span>
+                        <span dir="auto" class="truncate text-left">{{ workspace.name }}</span>
                     </Link>
-                    <h1 ref="courseHeading" tabindex="-1" class="op-title truncate text-[1.6rem] font-bold text-ink outline-none sm:text-[1.85rem]">{{ course.code }}</h1>
-                    <p v-if="course.title !== course.code" class="mt-0.5 truncate text-[14px] text-muted">{{ course.title }}</p>
+                    <h1 ref="courseHeading" tabindex="-1" dir="auto" class="op-title truncate text-left text-[1.6rem] font-bold text-ink outline-none sm:text-[1.85rem]">{{ course.code }}</h1>
+                    <p v-if="course.title !== course.code" dir="auto" class="mt-0.5 truncate text-left text-[16px] text-muted">{{ course.title }}</p>
                 </div>
-                <button v-if="canUpload && !storageFull && resultCount > 0 && !uploadOpen" ref="addButton" type="button" @click="setUploadOpen(true, $event)"
-                        class="op-press hidden h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:inline-flex sm:h-9">
-                    <Icon name="plus-small" class="size-4" /> Add file
-                </button>
             </header>
 
-            <div v-if="isOwner" class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div v-if="isOwner" class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p class="inline-flex items-center gap-1.5 text-[12px] font-medium text-muted">
                     Owner
-                    <template v-if="resultCount > 1 && !selecting && !reordering">
+                    <template v-if="canReorder && !selecting && !reordering">
                         <span aria-hidden="true" class="text-muted/50">&middot;</span>
-                        <button type="button" @click="selecting = true"
-                                class="-my-3 inline-flex min-h-11 cursor-pointer items-center px-1 font-semibold text-ink transition hover:text-neon sm:my-0 sm:min-h-0">Select files</button>
-                        <template v-if="canReorder">
-                            <span aria-hidden="true" class="text-muted/50">&middot;</span>
-                            <button type="button" @click="reordering = true"
-                                    class="-my-3 inline-flex min-h-11 cursor-pointer items-center px-1 font-semibold text-ink transition hover:text-neon sm:my-0 sm:min-h-0">Reorder files</button>
-                        </template>
+                        <button type="button" @click="reordering = true"
+                                class="-my-3 inline-flex min-h-11 cursor-pointer items-center px-1 font-semibold text-ink transition hover:text-neon sm:my-0 sm:min-h-0">Reorder files</button>
                     </template>
                 </p>
-                <div v-if="storageUsed > 0 && storagePct < 90" class="flex items-center gap-2">
-                    <div class="h-1 w-32 overflow-hidden rounded-full bg-ink/15">
-                        <div class="h-full rounded-full transition-all"
+                <!-- On a phone the bar waits until space is running out, so this keeps to one line. -->
+                <div v-if="storageUsed > 0 && storagePct < 90" class="flex items-center gap-2 text-[12px]" :class="storageTone">
+                    Storage
+                    <div class="h-1 w-16 overflow-hidden rounded-full bg-ink/15" :class="storagePct >= 75 ? '' : 'max-sm:hidden'">
+                        <div class="h-full min-w-1 rounded-full transition-all"
                              :class="storagePct >= 75 ? 'bg-neon' : 'bg-muted'"
                              :style="{ width: storagePct + '%' }"></div>
                     </div>
-                    <p class="text-[11px]" :class="storageTone">
-                        {{ mbUsed }} of {{ mbCap }} MB used
-                    </p>
+                    <p>{{ mbUsed }} of {{ mbCap }} MB used</p>
                 </div>
             </div>
 
@@ -821,7 +1060,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 </div>
             </div>
 
-            <section v-if="canUpload" id="add-file" class="scroll-mt-6" :class="storageFull ? 'mb-5' : ''">
+            <section v-if="canUpload" id="add-file" class="w-full max-w-3xl scroll-mt-6" :class="storageFull ? 'mb-5' : ''">
                 <div v-if="storageFull" class="rounded-2xl border border-danger/30 bg-danger/5 px-6 py-5 text-center">
                     <p class="text-[14px] font-semibold text-danger">This board is full</p>
                     <p class="mt-1 text-[13px] text-danger">
@@ -830,10 +1069,10 @@ watch(() => props.materials, () => { selected.value = [] })
                 </div>
 
                 <template v-else>
-                    <button v-if="!uploadOpen && resultCount > 0" type="button" @click="setUploadOpen(true, $event)"
+                    <button v-if="!uploadOpen && !selecting && !reordering && resultCount > 0" ref="addButton" type="button" @click="setUploadOpen(true, $event)"
                             @focus="onFabFocus" @blur="onFabBlur"
-                            :class="fabShown ? '' : 'invisible translate-y-24 opacity-0'"
-                            class="fixed bottom-5 right-5 z-20 inline-flex h-12 cursor-pointer items-center gap-1.5 rounded-full bg-neon pl-4 pr-5 text-[15px] font-semibold text-white shadow-lg transition-all duration-200 hover:brightness-125 motion-reduce:transition-none sm:hidden">
+                            :class="fabShown || isWide ? '' : 'invisible translate-y-24 opacity-0'"
+                            class="fixed bottom-5 right-5 z-20 inline-flex h-12 cursor-pointer items-center gap-1.5 rounded-full bg-neon pl-4 pr-5 text-[15px] font-semibold text-white shadow-lg transition-all duration-200 hover:brightness-125 motion-reduce:transition-none">
                         <Icon name="plus-small" class="size-4" />
                         Add file
                     </button>
@@ -889,7 +1128,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                     <ul class="space-y-0.5">
                                         <li v-for="(f, i) in uploadForm.files" :key="i"
                                             class="flex items-center gap-2 text-[12px] text-ink">
-                                            <span class="min-w-0 flex-1 truncate">{{ f.name }}</span>
+                                            <span dir="auto" class="min-w-0 flex-1 truncate text-left">{{ f.name }}</span>
                                             <span class="shrink-0 tabular-nums"
                                                   :class="f.size > MAX_FILE_BYTES ? 'font-semibold text-danger' : 'text-muted'">
                                                 {{ fileSize(f.size) }}<template v-if="f.size > MAX_FILE_BYTES"> · too big</template>
@@ -981,9 +1220,13 @@ watch(() => props.materials, () => { selected.value = [] })
                 {{ flash.reported }}
             </div>
 
-            <div v-if="resultCount > 6" class="z-30 -mx-5 mb-5 bg-base/95 px-5 py-3 backdrop-blur sm:sticky sm:top-0">
+            <!-- One bar at a time: picking or reordering files takes the search's place. -->
+            <!-- On a phone only the jump buttons stay: the bar is pinned with its search row (3.625rem) above the screen. -->
+            <div v-if="resultCount > 6 || selecting || reordering" ref="toolbar" class="z-30 -mx-5 mb-5 px-5 pt-3"
+                 :class="[selecting || reordering ? 'sticky top-0' : (showJumps ? 'sticky -top-[3.625rem] sm:top-0' : 'sm:sticky sm:top-0'), showJumps && !reordering ? '' : 'pb-3', selecting ? 'max-sm:pt-1.5' : '', columns ? 'bg-base' : 'bg-base/95 backdrop-blur']">
+                <template v-if="!selecting && !reordering">
                 <!-- One row on phones too, so the first file isn't pushed below half the screen. -->
-                <div class="flex gap-2">
+                <div class="flex gap-2 max-sm:h-[2.875rem]" @focusin="showSearch">
                     <input type="text" inputmode="search" v-model="localSearch"
                            :placeholder="isPhone ? `Search ${resultCount} files…` : `Search ${resultCount} files by name…`"
                            aria-label="Search files by name"
@@ -1000,14 +1243,87 @@ watch(() => props.materials, () => { selected.value = [] })
                         <Icon name="arrow-up-down" class="pointer-events-none absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 sm:hidden" :class="localSort === (arranged ? 'board' : 'newest') ? 'text-muted' : 'text-neon'" />
                         <Icon name="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 hidden size-3 -translate-y-1/2 text-muted sm:block" />
                     </div>
+                    <button v-if="selectInToolbar" type="button" @click="startSelecting()"
+                            class="op-pill op-press shrink-0 cursor-pointer rounded-xl border border-sky bg-surface px-4 text-[14px] font-medium text-ink shadow-sm">
+                        Select<span class="sr-only"> files</span>
+                    </button>
                 </div>
-                <nav v-if="filledSections.length > 1" aria-label="Jump to a section" class="mt-2 flex flex-wrap gap-1.5">
+                </template>
+                <div v-if="selecting"
+                     class="sm:flex sm:min-h-12 sm:rounded-xl sm:border sm:border-sky sm:bg-surface sm:px-4 sm:py-1.5 sm:shadow-sm sm:items-center sm:justify-between sm:gap-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <label class="flex min-h-11 cursor-pointer items-center gap-3 sm:min-h-0">
+                            <input type="checkbox"
+                                   :checked="allSelected"
+                                   :indeterminate="selectedCount > 0 && !allSelected"
+                                   @change="toggleSelectAll"
+                                   id="select-all" :aria-label="isPhone ? null : 'Select every file'"
+                                   class="size-4 shrink-0 cursor-pointer accent-teal">
+                            <span v-if="isPhone" class="text-[13px] font-semibold text-ink">Select all {{ materials.length }}</span>
+                            <span v-else class="text-[13px] font-semibold text-ink" aria-live="polite">
+                                {{ selectedCount === 0 ? 'Tick the files you want' : `${selectedCount} ${selectedCount === 1 ? 'file' : 'files'} selected` }}
+                            </span>
+                        </label>
+                        <span v-if="isPhone" class="ml-auto text-[13px] tabular-nums text-muted" aria-live="polite">{{ selectedCount > 0 ? `${selectedCount} selected` : '' }}</span>
+                        <button type="button" @click="stopSelecting"
+                                class="op-press inline-flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-muted hover:text-ink sm:min-h-0">
+                            Cancel
+                        </button>
+                    </div>
+                    <!-- On a phone these sit at the bottom, by the thumb. Moved out of the bar, whose blur would pin them to it. -->
+                    <Teleport defer to="#selection-dock" :disabled="!isPhone">
+                    <div v-if="selectedCount > 0" class="flex items-center gap-2 whitespace-nowrap"
+                         :class="isPhone ? 'fixed inset-x-0 bottom-0 z-30 border-t border-sky bg-base px-5 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 *:flex-1' : 'flex-wrap'">
+                        <details v-if="isOwner" class="op-menu relative">
+                            <summary class="op-soft op-press inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-full px-3.5 max-sm:w-full max-sm:justify-center text-[13px] font-semibold text-ink marker:hidden sm:min-h-9">
+                                {{ moving ? 'Moving…' : 'Move to' }}
+                                <Icon name="chevron-down" class="size-3" />
+                            </summary>
+                            <div class="absolute bottom-full left-0 z-20 mb-1 w-44 sm:bottom-auto sm:top-full sm:mb-0 sm:mt-1 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
+                                <button v-for="key in moveTargets" :key="key" type="button" :disabled="moving"
+                                        @click="$event.target.closest('details')?.removeAttribute('open'); moveFiles(selected, key)"
+                                        class="block min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-ink hover:bg-sky/40 sm:min-h-0">
+                                    {{ sections[key] }}
+                                </button>
+                            </div>
+                        </details>
+                        <a v-if="selectedUrl" :href="selectedUrl"
+                           class="op-soft op-press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 max-sm:justify-center text-[13px] font-semibold text-ink sm:min-h-9">
+                            <Icon name="download" class="hidden size-3.5 sm:block" /> Download
+                        </a>
+                        <p v-else-if="selectedCount > MAX_SELECTED_DOWNLOAD" class="text-[12px] text-muted">
+                            Pick up to {{ MAX_SELECTED_DOWNLOAD }} to download.
+                        </p>
+                        <button v-if="isOwner" type="button" @click="askBulkDelete" :disabled="bulkForm.processing"
+                                :class="isPhone ? 'justify-center text-danger' : 'btn-danger'"
+                                class="op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold disabled:opacity-60 sm:min-h-9">
+                            Delete
+                        </button>
+                    </div>
+                    </Teleport>
+                </div>
+
+                <!-- Links with a line under the current one, not pills: a filled pill reads as "showing only these". -->
+                <nav v-if="showJumps && !reordering" aria-label="Jump to a section" :class="selecting ? 'sm:mt-2' : 'mt-2'" class="flex flex-wrap border-b border-sky/70 max-sm:-mx-5 max-sm:px-5">
                     <button v-for="key in filledSections" :key="key" type="button" @click="jumpTo(key)"
-                            class="op-pill op-press inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-sky bg-surface px-3.5 text-[13px] font-semibold text-ink transition hover:bg-sky/40 sm:min-h-9">
+                            :aria-current="currentSection === key ? 'true' : null"
+                            :class="currentSection === key ? 'text-ink after:bg-neon' : 'text-muted hover:text-ink'"
+                            class="relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 px-2.5 text-[14px] font-semibold transition-colors first:-ml-2.5 after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors">
                         {{ sections[key] }}
                         <span class="font-normal tabular-nums text-muted">{{ materialsBySection[key].length }}</span>
                     </button>
                 </nav>
+
+                <div v-if="reordering"
+                     class="rounded-xl border border-sky bg-surface px-4 py-1.5 shadow-sm flex min-h-12 items-center justify-between gap-3">
+                    <p class="text-[13px] text-muted">
+                        Use the arrows<span class="hidden sm:inline"> or drag</span> to put files in order<template v-if="columns">, or drag one to another section</template>. Saved as you go.<template v-if="anyPinned"> Pinned files stay on top.</template>
+                    </p>
+                    <button type="button" @click="reordering = false"
+                            class="op-press inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:min-h-0 sm:py-1.5">
+                        Done
+                    </button>
+                </div>
             </div>
 
             <p v-if="isFiltered && materials.length === 0"
@@ -1020,10 +1336,10 @@ watch(() => props.materials, () => { selected.value = [] })
                 <p class="text-[16px] font-semibold tracking-tight text-ink">No files yet</p>
                 <p v-if="canUpload" class="mx-auto mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">
                     Be the first to add notes, slides, or past papers for
-                    <span class="font-semibold text-ink">{{ course.code }}</span>.
+                    <bdi class="font-semibold text-ink">{{ course.code }}</bdi>.
                 </p>
                 <p v-else class="mx-auto mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">
-                    Files for <span class="font-semibold text-ink">{{ course.code }}</span> are added by the board's owner. Check back soon.
+                    Files for <bdi class="font-semibold text-ink">{{ course.code }}</bdi> are added by the board's owner. Check back soon.
                 </p>
                 <button v-if="canUpload" type="button" @click="setUploadOpen(true, $event)"
                         class="op-press mt-5 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-neon px-5 text-[14px] font-semibold text-white">
@@ -1031,65 +1347,56 @@ watch(() => props.materials, () => { selected.value = [] })
                 </button>
             </div>
 
-            <div v-if="isOwner && selecting"
-                 :class="resultCount > 6 ? 'sm:top-18' : 'sm:top-2'"
-                 class="sticky top-2 z-20 mb-4 flex flex-col gap-2 rounded-xl border border-sky bg-surface px-4 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                <label class="flex min-h-11 cursor-pointer items-center gap-3 sm:min-h-0">
-                    <input type="checkbox"
-                           :checked="allSelected"
-                           :indeterminate="selectedCount > 0 && !allSelected"
-                           @change="toggleSelectAll"
-                           class="size-4 shrink-0 cursor-pointer accent-teal">
-                    <span class="text-xs font-medium text-muted">
-                        {{ selectedCount }} {{ selectedCount === 1 ? 'file' : 'files' }} selected
-                    </span>
-                </label>
-                <div class="flex items-center gap-4">
-                    <button type="button" @click="stopSelecting"
-                            class="op-press inline-flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-muted hover:text-ink sm:min-h-0">
-                        Cancel
-                    </button>
-                    <button type="button" @click="askBulkDelete" :disabled="bulkForm.processing || selectedCount === 0"
-                            class="btn-danger op-press inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[13px] font-semibold disabled:opacity-60 sm:min-h-0 sm:py-1.5">
-                        <template v-if="selectedCount === 0">Delete</template>
-                        <template v-else>Delete {{ selectedCount === 1 ? '1 file' : selectedCount + ' files' }}</template>
-                    </button>
-                </div>
-            </div>
-
-            <div v-if="reordering"
-                 :class="resultCount > 6 ? 'sm:top-18' : 'sm:top-2'"
-                 class="sticky top-2 z-20 mb-4 flex items-center justify-between gap-3 rounded-xl border border-sky bg-surface px-4 py-2.5 shadow-sm">
-                <p class="text-[13px] text-muted">
-                    Use the arrows<span class="hidden sm:inline"> or drag</span> to put files in order. Saved as you go.<template v-if="anyPinned"> Pinned files stay on top.</template>
-                </p>
-                <button type="button" @click="reordering = false"
-                        class="op-press inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full bg-neon px-4 text-[13px] font-semibold text-white sm:min-h-0 sm:py-1.5">
-                    Done
-                </button>
-            </div>
-
+            <div :data-columns="columns || null"
+                 :class="columns ? ['grid items-start gap-x-4', columnCount > 2 ? 'grid-cols-3' : 'grid-cols-2'] : ''">
             <template v-for="(label, key) in sections" :key="key">
-                <template v-if="materialsBySection[key]?.length > 0">
-                    <section :id="'sec-' + key" tabindex="-1" class="op-card op-compact mb-4 scroll-mt-4 outline-none sm:scroll-mt-36">
-                        <div class="flex min-h-11 items-center justify-between gap-3 px-[0.85rem] pt-0.5 sm:min-h-0 sm:px-5 sm:pb-1 sm:pt-3">
-                            <h2 class="text-[14px] font-semibold text-ink">
-                                {{ label }} <span class="font-normal text-muted">· {{ sectionCounts[key] ?? 0 }}</span>
-                            </h2>
-                            <a v-if="sectionCounts[key] > 1" :href="sectionZipUrl(key)"
-                               class="op-press inline-flex min-h-11 shrink-0 items-center gap-1 text-[12px] font-semibold text-muted transition hover:text-ink sm:min-h-0">
-                                <Icon name="download" class="size-3.5" />
-                                <span>Download all<span class="sr-only"> {{ label }}, {{ sectionCounts[key] }} files</span></span>
-                            </a>
+                <template v-if="materialsBySection[key]?.length > 0 || (columns && isOwner && !isFiltered)">
+                    <section :id="'sec-' + key" tabindex="-1" class="op-card op-compact mb-4 min-w-0 outline-none transition-shadow sm:scroll-mt-32"
+                             :class="[carriedOver === key ? 'op-drop-here' : '', columns ? 'op-column' : '', selecting ? 'scroll-mt-28' : 'scroll-mt-[4.25rem]']"
+                             @dragenter="onCarryOver($event, key)" @dragover="onCarryOver($event, key)" @dragleave="onCarryLeave" @drop="onCarryDrop($event, key)">
+                        <div class="flex min-h-11 items-center justify-between gap-3 px-[0.85rem] pt-0.5 sm:min-h-0 sm:px-5 sm:pb-1 sm:pt-3"
+                             :class="[columns ? 'sticky top-0 z-10 border-b border-sky/70 bg-[var(--card-well)] sm:pb-2.5' : '', selectInToolbar ? '' : '@container']">
+                            <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                                <label v-if="selecting && materialsBySection[key].length > 0" class="-my-2 flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center sm:my-0 sm:size-4">
+                                    <input type="checkbox"
+                                           :checked="selectedIn(key) === materialsBySection[key].length"
+                                           :indeterminate="selectedIn(key) > 0 && selectedIn(key) < materialsBySection[key].length"
+                                           @change="toggleSelectSection(key)"
+                                           :aria-label="`Select all ${label}`"
+                                           class="size-4 shrink-0 cursor-pointer accent-teal">
+                                </label>
+                                <h2 class="text-[16px] font-semibold text-ink">
+                                    {{ label }} <span class="font-normal text-muted">· {{ sectionCounts[key] ?? 0 }}</span>
+                                </h2>
+                            </div>
+                            <!-- Folded files can be ticked too, so say how many are. -->
+                            <span v-if="selecting && !columns && selectedIn(key) > 0" class="shrink-0 text-[12px] tabular-nums text-muted">{{ selectedIn(key) }} selected</span>
+                            <div v-if="!selecting && !reordering && resultCount > 1 && materialsBySection[key].length > 0" class="flex shrink-0 items-center gap-5">
+                                <button v-if="!selectInToolbar" type="button" @click="startSelecting(key)"
+                                        class="op-press inline-flex min-h-11 cursor-pointer items-center text-[12px] font-semibold text-muted transition hover:text-ink sm:min-h-0">
+                                    Select<span class="sr-only"> files, from {{ label }}</span>
+                                </button>
+                                <a v-if="sectionCounts[key] > 1" :href="sectionZipUrl(key)"
+                                   class="op-press inline-flex min-h-11 items-center gap-1 text-[12px] font-semibold text-muted transition hover:text-ink sm:min-h-0">
+                                    <Icon name="download" class="hidden size-3.5 @max-[300px]:block" />
+                                    <!-- Where Select leaves too little room it is the icon and "All", so the heading keeps to one line. -->
+                                    <span><span class="@max-[300px]:sr-only">Download </span><span class="@max-[300px]:inline-block @max-[300px]:capitalize">all</span><span class="sr-only"> {{ label }}, {{ sectionCounts[key] }} files</span></span>
+                                </a>
+                            </div>
                         </div>
+                        <p v-if="materialsBySection[key].length === 0" class="px-5 pb-6 pt-4 text-center text-[13px] text-muted">
+                            No files yet.<template v-if="canCarry"> Drag one here.</template>
+                        </p>
                         <div v-for="(material, idx) in visibleMaterials(key)" :key="material.id" :id="'file-' + material.id" :data-material="material.id"
-                             :draggable="reordering && !material.pinned"
-                             @dragstart="reordering && onFileDragStart($event, key, material)"
-                             @dragover="reordering && onFileDragOver($event, key, material)"
+                             :draggable="canCarry || (reordering && !material.pinned)"
+                             @click="selecting && onRowClick($event, material.id)"
+                             @dragstart="onFileDragStart($event, key, material)"
+                             @dragover="onFileDragOver($event, key, material)"
                              @drop="reordering && $event.preventDefault()"
-                             @dragend="reordering && onFileDragEnd()"
+                             @dragend="onFileDragEnd"
                              class="op-row flex scroll-mt-[40vh] items-center justify-between gap-2 transition-colors last:rounded-b-[var(--op-radius)] sm:gap-3"
-                             :class="highlightedFileId === material.id ? 'bg-neon/10' : (isSelected(material.id) ? 'bg-teal/5' : '')">
+                             :class="[highlightedFileId === material.id ? 'bg-neon/10' : (isSelected(material.id) ? 'op-row-on bg-neon/10' : ''),
+                                      canCarry ? 'cursor-grab' : (selecting ? 'cursor-pointer select-none' : ''), carried?.id === material.id ? 'opacity-50' : '', dropLine(key, idx)]">
                             <div class="flex min-w-0 items-start gap-2.5 sm:gap-3">
                                 <div v-if="reordering" class="-my-1 flex w-9 shrink-0 flex-col items-center sm:w-6">
                                     <template v-if="!material.pinned && arrangement[key].length - pinnedLead(key) > 1">
@@ -1098,7 +1405,7 @@ watch(() => props.materials, () => { selected.value = [] })
                                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
                                             <Icon name="chevron-up" class="size-3" />
                                         </button>
-                                        <Icon name="grip-vertical" class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing sm:block" />
+                                        <Icon name="grip-vertical" class="my-0.5 hidden size-3.5 cursor-grab text-muted/40 active:cursor-grabbing row-wide:block" />
                                         <button type="button" data-move="1" @click="moveFile(key, idx, 1)"
                                                 :disabled="idx === arrangement[key].length - 1" :aria-label="`Move ${material.displayName} down`"
                                                 class="flex h-11 w-9 items-center justify-center rounded-full text-muted transition enabled:cursor-pointer enabled:hover:bg-sky/40 enabled:hover:text-neon disabled:opacity-30 sm:size-6">
@@ -1106,16 +1413,15 @@ watch(() => props.materials, () => { selected.value = [] })
                                         </button>
                                     </template>
                                 </div>
-                                <label v-if="isOwner && selecting"
+                                <label v-if="selecting"
                                        class="-my-2 flex h-11 w-9 shrink-0 cursor-pointer items-center justify-center sm:my-0 sm:mt-1 sm:size-4">
                                     <input type="checkbox"
                                            :checked="isSelected(material.id)"
                                            @change="toggleSelect(material.id)"
-                                           :aria-label="`Select ${material.displayName} to delete`"
-                                           title="Select to delete"
+                                           :aria-label="`Select ${material.displayName}`"
                                            class="size-4 shrink-0 cursor-pointer accent-teal">
                                 </label>
-                                <span class="mt-[3px] hidden w-9 shrink-0 rounded-[5px] bg-sky/40 py-px text-center text-[9px] font-semibold uppercase leading-4 tracking-wide text-muted sm:inline-block"
+                                <span class="mt-[3px] hidden w-9 shrink-0 rounded-[5px] bg-sky/40 py-px text-center text-[9px] font-semibold uppercase leading-4 tracking-wide text-muted row-wide:inline-block"
                                       :title="material.fileTypeLabel + ' file'">
                                     {{ material.fileTypeLabel }}
                                 </span>
@@ -1123,32 +1429,37 @@ watch(() => props.materials, () => { selected.value = [] })
                                     <div class="flex min-w-0 items-start gap-1.5">
                                     <span v-if="material.pinned" role="img" aria-label="Pinned" title="Pinned to the top" class="mt-[3px] shrink-0 text-amber-600"><Icon name="pin" class="size-4 fill-current" /></span>
                                     <div class="min-w-0 flex-1">
-                                    <a v-if="material.preview_url" :href="material.preview_url"
+                                    <a v-if="material.preview_url && !selecting" :href="material.preview_url" :draggable="canCarry ? false : null"
                                        target="_blank" rel="noopener"
                                        :title="`Preview ${material.displayName} (opens in a new tab)`"
-                                       class="line-clamp-3 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline"><template v-for="(part, i) in wrapPoints(splitEnd(material.displayName)[0])" :key="i"><wbr v-if="i > 0">{{ part }}</template><span class="whitespace-nowrap">{{ splitEnd(material.displayName)[1] }}<Icon name="external-link" class="ml-1 inline size-3.5 align-[-2px] text-muted" /></span></a>
-                                    <a v-else-if="material.download_url" :href="material.download_url"
-                                       class="line-clamp-2 wrap-anywhere text-[15px] font-semibold text-ink decoration-muted/60 underline-offset-4 hover:underline sm:block sm:truncate"><template v-for="(part, i) in wrapPoints(material.displayName)" :key="i"><wbr v-if="i > 0">{{ part }}</template></a>
-                                    <span v-else class="block truncate text-[15px] font-semibold text-ink">
+                                       dir="auto" class="line-clamp-3 wrap-anywhere text-left text-sm font-medium text-ink decoration-muted/60 underline-offset-4 hover:underline"><template v-for="(part, i) in wrapPoints(splitEnd(material.displayName)[0])" :key="i"><wbr v-if="i > 0">{{ part }}</template><span class="whitespace-nowrap">{{ splitEnd(material.displayName)[1] }}<Icon name="external-link" :class="{ 'op-hint-rtl': startsRtl(material.displayName) }" class="op-hint ms-1 inline size-3.5 align-[-2px] text-muted" /></span></a>
+                                    <a v-else-if="material.download_url && !selecting" :href="material.download_url" :draggable="canCarry ? false : null"
+                                       dir="auto" class="line-clamp-2 wrap-anywhere text-left text-sm font-medium text-ink decoration-muted/60 underline-offset-4 hover:underline row-wide:block row-wide:truncate"><template v-for="(part, i) in wrapPoints(material.displayName)" :key="i"><wbr v-if="i > 0">{{ part }}</template></a>
+                                    <span v-else dir="auto" class="line-clamp-3 wrap-anywhere text-left text-sm font-medium text-ink">
                                         {{ material.displayName }}
                                     </span>
                                     </div>
                                     </div>
-                                    <div class="mt-0.5 flex min-w-0 items-center gap-1 text-[12px] text-muted">
+                                    <!-- Too long for one line, the date and size go under the name. Their dot hangs in the margin, so it's cut off at the start of a line. -->
+                                    <div v-if="material.uploader_name" class="mt-0.5 min-w-0 overflow-hidden text-xs text-muted">
+                                        <div class="-ml-3 flex flex-wrap items-center">
+                                            <span class="ml-3 flex min-w-0 max-w-[calc(100%-0.75rem)] items-center gap-1">
+                                                <span v-if="material.is_new" class="shrink-0 rounded-full badge-new px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.06em] text-neon">New</span>
+                                                <span dir="auto" class="min-w-0 truncate text-left">{{ material.uploader_name }}</span>
+                                            </span>
+                                            <span class="relative ml-3 shrink-0 before:absolute before:-left-2 before:content-['·']">{{ material.created_at_human }}<template v-if="material.file_size"> · <span class="row-wide:hidden">{{ material.fileTypeLabel }}&nbsp;</span>{{ fileSize(material.file_size) }}</template></span>
+                                        </div>
+                                    </div>
+                                    <div v-else class="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted">
                                         <span v-if="material.is_new" class="shrink-0 rounded-full badge-new px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.06em] text-neon">New</span>
-                                        <!-- A long name gives way first; the type and size stay readable. -->
-                                        <span v-if="material.uploader_name" class="min-w-0 truncate">{{ material.uploader_name }}</span>
-                                        <span class="shrink-0"><template v-if="material.uploader_name">· </template>{{ material.created_at_human }}<template v-if="material.file_size"> · <span class="sm:hidden">{{ material.fileTypeLabel }}&nbsp;</span>{{ fileSize(material.file_size) }}</template></span>
-                                        <button v-if="isOwner && !selecting && !reordering && !material.title" type="button" @click.stop="openEdit(material)"
-                                                class="shrink-0 cursor-pointer font-semibold text-neon hover:underline"
-                                                title="Still named by its file. Give it a name the class will recognise.">· Rename</button>
+                                        <span class="shrink-0">{{ material.created_at_human }}<template v-if="material.file_size"> · <span class="row-wide:hidden">{{ material.fileTypeLabel }}&nbsp;</span>{{ fileSize(material.file_size) }}</template></span>
                                     </div>
                                 </div>
                             </div>
                             <div class="flex shrink-0 items-center gap-1">
-                                <details v-if="isOwner && !selecting && !reordering" class="op-menu relative">
+                                <details v-if="isOwner && !selecting && !reordering" class="op-menu relative" @toggle="placeMenu">
                                     <summary :aria-label="`More actions for ${material.displayName}`" title="More"
-                                             class="flex size-10 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
+                                             class="flex size-11 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
                                         <Icon name="more-horizontal" class="size-4" />
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-48 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
@@ -1182,9 +1493,9 @@ watch(() => props.materials, () => { selected.value = [] })
                                         </div>
                                     </div>
                                 </details>
-                                <details v-if="!isOwner && !selecting" class="op-menu relative">
+                                <details v-if="!isOwner && !selecting" class="op-menu relative" @toggle="placeMenu">
                                     <summary :aria-label="`More actions for ${material.displayName}`" title="More"
-                                             class="flex size-10 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
+                                             class="flex size-11 shrink-0 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-sky/40 hover:text-ink marker:hidden sm:size-9">
                                         <Icon name="more-horizontal" class="size-4" />
                                     </summary>
                                     <div class="absolute right-full top-1/2 z-20 mr-1 w-44 -translate-y-1/2 rounded-xl bg-surface p-1 text-left shadow-xl ring-1 ring-sky">
@@ -1208,9 +1519,9 @@ watch(() => props.materials, () => { selected.value = [] })
                                 </details>
                                 <a v-if="!selecting && !reordering && material.download_url" :href="material.download_url"
                                    :aria-label="`Download ${material.displayName}`" title="Download"
-                                   class="op-soft op-press flex size-10 items-center justify-center gap-1.5 rounded-full text-ink transition sm:h-auto sm:w-auto sm:px-3.5 sm:py-2">
-                                    <Icon name="download" class="size-4 sm:hidden" />
-                                    <span class="hidden text-[13px] font-semibold sm:inline">Download</span>
+                                   class="op-soft op-press flex size-10 max-sm:size-11 items-center justify-center gap-1.5 rounded-full text-ink transition row-wide:h-auto row-wide:w-auto row-wide:px-3.5 row-wide:py-2">
+                                    <Icon name="download" class="size-4 row-wide:hidden" />
+                                    <span class="hidden text-[13px] font-semibold row-wide:inline">Download</span>
                                 </a>
                             </div>
                         </div>
@@ -1221,6 +1532,8 @@ watch(() => props.materials, () => { selected.value = [] })
                     </section>
                 </template>
             </template>
+            </div>
+            <div id="selection-dock"></div>
 
             <PopUp>
             <div v-if="reportTarget" ref="modalRef" tabindex="-1" @keydown="trapTab"
@@ -1231,7 +1544,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 <div class="pop-panel relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 class="text-[15px] font-bold text-ink">Report this file</h2>
-                    <p class="mt-1 wrap-break-word text-[13px] text-muted">{{ reportTarget.displayName }}</p>
+                    <p dir="auto" class="mt-1 wrap-break-word text-left text-[13px] text-muted">{{ reportTarget.displayName }}</p>
 
                     <fieldset class="mt-4 space-y-1.5">
                         <legend class="mb-1.5 text-[13px] font-semibold text-ink">Why are you reporting it?</legend>
@@ -1303,7 +1616,7 @@ watch(() => props.materials, () => { selected.value = [] })
                     </p>
 
                     <label for="editName" class="mt-4 mb-1.5 block text-[13px] font-semibold text-ink">Name</label>
-                    <input id="editName" type="text" v-model="editName" maxlength="120"
+                    <input id="editName" type="text" dir="auto" v-model="editName" maxlength="120"
                            :placeholder="editTarget.original_filename"
                            :aria-invalid="!!errors.name" aria-describedby="editNameHint"
                            class="w-full rounded-xl border border-sky bg-base px-3.5 py-2.5 text-[15px] text-ink shadow-inner placeholder:text-muted">
@@ -1354,7 +1667,7 @@ watch(() => props.materials, () => { selected.value = [] })
                 <div class="pop-panel relative w-full max-w-md rounded-t-2xl bg-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 shadow-xl sm:rounded-2xl sm:pt-6">
                     <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-muted/30 sm:hidden"></div>
                     <h2 class="text-[15px] font-bold text-ink">{{ deleteTarget.title }}</h2>
-                    <p v-if="deleteTarget.label" class="mt-1 text-[13px] text-muted">{{ deleteTarget.label }}</p>
+                    <p v-if="deleteTarget.label" dir="auto" class="mt-1 text-left text-[13px] text-muted">{{ deleteTarget.label }}</p>
                     <p class="mt-3 text-[13px] leading-relaxed text-ink/80">
                         {{ deleteTarget.detail }} This can't be undone.
                     </p>

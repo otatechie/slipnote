@@ -1,8 +1,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-// A phone's floating button sits over the right of each row, where the
+// The floating button sits over the right of each row, where the
 // download buttons are. It steps aside while the page scrolls down, and comes
 // back on the way up, near the top or bottom, and whenever it has focus.
+// (From lg up, a course page keeps it in view: there it sits beside the rows.)
 export function useFabVisibility() {
     const scrollShown = ref(true)
     const focused = ref(false)

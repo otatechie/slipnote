@@ -45,6 +45,16 @@
         U+374-376, U+37A-37F, U+384-38A, U+38C, U+38E-3A1, U+3A3-3D7, U+3DC-3DD,
         U+3F0-3F6, U+3F9-3FA, U+3FC-3FF;
 }
+/* A file row with room for its type and a full Download button: not on a
+   phone, nor when the sections sit side by side. */
+@custom-variant row-wide {
+    @media (width >= 40rem) {
+        &:where(:not([data-columns] *)) {
+            @slot;
+        }
+    }
+}
+
 @theme {
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
@@ -99,7 +109,7 @@ html[data-theme='system'][data-system-theme='dark'] {
     --color-danger: #f37c72;     /* coral-red — reads as alarm, separated from the blue accent */
     --card-frame: rgba(255, 255, 255, 0.11);
     --card-well: #22252a;       /* lighter than the page, so a card sits on it rather than in it */
-    --card-inner: rgba(255, 255, 255, 0.03);
+    --card-inner: rgba(255, 255, 255, 0.06);
     --card-highlight: rgba(255, 255, 255, 0.05);
     --control-fill: #2d3138;
     --control-frame: rgba(255, 255, 255, 0.2);
@@ -127,7 +137,7 @@ html[data-theme='system'][data-system-theme='dark'] {
         --color-danger: #f37c72;     /* coral-red — reads as alarm, separated from the blue accent */
         --card-frame: rgba(255, 255, 255, 0.11);
         --card-well: #22252a;       /* lighter than the page, so a card sits on it rather than in it */
-        --card-inner: rgba(255, 255, 255, 0.03);
+        --card-inner: rgba(255, 255, 255, 0.06);
         --card-highlight: rgba(255, 255, 255, 0.05);
         --control-fill: #2d3138;
         --control-frame: rgba(255, 255, 255, 0.2);
@@ -546,6 +556,30 @@ select.op-pill option {
     padding-top: 0.55rem;
     padding-bottom: 0.55rem;
 }
+/* The see-through edge keeps one row's tint off the next, so ticked rows don't run together. */
+.op-card.op-compact .op-row {
+    padding-block: calc(0.55rem - 2px);
+    border-block: 2px solid transparent;
+    background-clip: padding-box;
+}
+/* The section a file is being dragged to: a faint tint and edge, and a line at the spot. */
+.op-card.op-drop-here {
+    border-color: color-mix(in srgb, var(--color-neon) 40%, var(--card-frame));
+    background-color: color-mix(in srgb, var(--color-neon) 5%, var(--card-well));
+}
+.op-card.op-drop-here > .sticky {
+    background-color: inherit;
+}
+/* Square, or the line follows the row's round corners and curls at the ends. */
+.op-card.op-compact .op-row:is(.op-drop-before, .op-drop-after) {
+    border-radius: 0;
+}
+.op-card.op-compact .op-row.op-drop-before {
+    border-top-color: color-mix(in srgb, var(--color-neon) 60%, transparent);
+}
+.op-card.op-compact .op-row.op-drop-after {
+    border-bottom-color: color-mix(in srgb, var(--color-neon) 60%, transparent);
+}
 
 .op-menu > summary::-webkit-details-marker {
     display: none;
@@ -553,9 +587,60 @@ select.op-pill option {
 .op-row:has(.op-menu[open]) {
     z-index: 30;
 }
+/* Side by side, each section scrolls by itself, so a long one never carries
+   the others (or the place a file is being dragged to) off the screen. The
+   height leaves room for the bar above and the footer below: at the very end
+   of the page all three fit, and the headings never slide under the bar. */
+.op-column {
+    max-height: max(20rem, calc(100dvh - 17.5rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--control-frame) transparent;
+}
+/* From xl the footer is shorter: it needn't make room for the floating button. */
+@media (min-width: 80rem) {
+    .op-column {
+        max-height: max(20rem, calc(100dvh - 13rem));
+    }
+}
+/* Names line up with the heading, and the first row's hover keeps clear of its line. */
+[data-columns] .op-card .op-row {
+    padding: calc(0.65rem - 2px) 12px;
+}
+[data-columns] .op-row:nth-child(2) {
+    margin-top: 8px;
+}
+/* Every button is on screen three times over there, so the file names lead:
+   the rest is quiet until its row is pointed at. A touchscreen can't point,
+   so there it always shows in full. */
+[data-columns] .op-row .op-soft:not(:hover, :focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+    /* No fainter: below 0.7 the dots drop under 3:1 on white. */
+    [data-columns] .op-row:not(:hover, :focus-within, :has(.op-menu[open])) .op-menu > summary {
+        opacity: 0.75;
+    }
+    [data-columns] .op-row:not(:hover, :focus-within, :has(.op-menu[open])) .op-soft {
+        color: var(--color-muted);
+    }
+    [data-columns] .op-row:not(:hover, :focus-within) .op-hint {
+        opacity: 0;
+    }
+    /* After a right-to-left name the hidden icon is on the left, and looks like an indent. */
+    [data-columns] .op-hint-rtl {
+        display: none;
+    }
+}
 @media (hover: hover) and (pointer: fine) {
     .op-row:hover {
         background-color: var(--card-inner);
+    }
+    /* A ticked row stays tinted under the pointer, or it looks unticked. */
+    .op-row.op-row-on:hover {
+        background-color: color-mix(in srgb, var(--color-neon) 16%, transparent);
     }
 }
 
